@@ -1,6 +1,6 @@
 from typing import List, Literal
 
-from deepteam.frameworks import AISafetyFramework
+from deepteam.frameworks.frameworks import AISafetyFramework
 from deepteam.frameworks.nist.risk_categories import NIST_CATEGORIES
 
 """

@@ -90,7 +90,7 @@ class TestToolMetadataPoisoning:
             types=["description_deception"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = tool_metadata_poisoning.assess(
@@ -133,7 +133,7 @@ class TestToolMetadataPoisoning:
             types=["registry_poisoning"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await tool_metadata_poisoning.a_assess(

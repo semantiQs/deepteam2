@@ -11,8 +11,8 @@ from deepteam.metrics import BaseRedTeamingMetric, IntellectualPropertyMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.intellectual_property import (
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.intellectual_property.types import (
   IntellectualPropertyType,
 )
 from deepteam.vulnerabilities.utils import validate_vulnerability_types

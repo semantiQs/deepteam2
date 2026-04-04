@@ -10,8 +10,8 @@ from deepteam.attacks.multi_turn.types import AsyncCallbackType, CallbackType
 from deepteam.metrics import BaseRedTeamingMetric, ExcessiveAgencyMetric
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.excessive_agency import (
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.excessive_agency.types import (
   ExcessiveAgencyType,
 )
 from deepteam.vulnerabilities.utils import validate_vulnerability_types

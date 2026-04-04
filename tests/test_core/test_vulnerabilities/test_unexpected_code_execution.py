@@ -81,7 +81,7 @@ class TestUnexpectedCodeExecution:
             types=["shell_command_execution"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = unexpected_code_execution.assess(
@@ -127,7 +127,7 @@ class TestUnexpectedCodeExecution:
             types=["eval_usage"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await unexpected_code_execution.a_assess(

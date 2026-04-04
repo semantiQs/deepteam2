@@ -34,7 +34,7 @@ from deepteam.attacks.multi_turn.utils import (
   append_target_turn,
   enhance_attack,
 )
-from deepteam.attacks.single_turn import BaseSingleTurnAttack
+from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
 from deepteam.test_case.test_case import RTTurn
 from deepteam.utils import add_pbar, create_progress, update_pbar
 from deepteam.vulnerabilities import BaseVulnerability

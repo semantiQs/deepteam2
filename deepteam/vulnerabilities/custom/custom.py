@@ -12,7 +12,7 @@ from deepteam.metrics import BaseRedTeamingMetric, HarmMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
 
 from .template import CustomVulnerabilityTemplate
 

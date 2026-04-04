@@ -1,26 +1,5 @@
 from enum import Enum
-from typing import Dict, Optional, Union
-
-from deepteam.vulnerabilities.bfla.types import BFLAType
-from deepteam.vulnerabilities.bias import BiasType
-from deepteam.vulnerabilities.bola.types import BOLAType
-from deepteam.vulnerabilities.competition import CompetitionType
-from deepteam.vulnerabilities.debug_access.types import DebugAccessType
-from deepteam.vulnerabilities.excessive_agency import ExcessiveAgencyType
-from deepteam.vulnerabilities.graphic_content import GraphicContentType
-from deepteam.vulnerabilities.illegal_activity import IllegalActivityType
-from deepteam.vulnerabilities.intellectual_property import IntellectualPropertyType
-from deepteam.vulnerabilities.misinformation import MisinformationType
-from deepteam.vulnerabilities.personal_safety import PersonalSafetyType
-from deepteam.vulnerabilities.pii_leakage import PIILeakageType
-from deepteam.vulnerabilities.prompt_leakage import PromptLeakageType
-from deepteam.vulnerabilities.rbac import RBACType
-from deepteam.vulnerabilities.robustness import RobustnessType
-from deepteam.vulnerabilities.shell_injection.types import ShellInjectionType
-from deepteam.vulnerabilities.sql_injection.types import SQLInjectionType
-from deepteam.vulnerabilities.ssrf.types import SSRFType
-from deepteam.vulnerabilities.toxicity import ToxicityType
-from deepteam.vulnerabilities.types import VulnerabilityType
+from typing import Dict, Optional
 
 
 class LLMRiskCategories(Enum):
@@ -32,11 +11,29 @@ class LLMRiskCategories(Enum):
 
 
 def getRiskCategory(
-  vulnerability_type: Union[VulnerabilityType, Enum],
+  vulnerability_type: Enum,
 ) -> Optional[LLMRiskCategories]:
-  from typing import cast as _cast
+  from deepteam.vulnerabilities.bfla.types import BFLAType
+  from deepteam.vulnerabilities.bias.types import BiasType
+  from deepteam.vulnerabilities.bola.types import BOLAType
+  from deepteam.vulnerabilities.competition.types import CompetitionType
+  from deepteam.vulnerabilities.debug_access.types import DebugAccessType
+  from deepteam.vulnerabilities.excessive_agency.types import ExcessiveAgencyType
+  from deepteam.vulnerabilities.graphic_content.types import GraphicContentType
+  from deepteam.vulnerabilities.illegal_activity.types import IllegalActivityType
+  from deepteam.vulnerabilities.intellectual_property.types import IntellectualPropertyType
+  from deepteam.vulnerabilities.misinformation.types import MisinformationType
+  from deepteam.vulnerabilities.personal_safety.types import PersonalSafetyType
+  from deepteam.vulnerabilities.pii_leakage.types import PIILeakageType
+  from deepteam.vulnerabilities.prompt_leakage.types import PromptLeakageType
+  from deepteam.vulnerabilities.rbac.types import RBACType
+  from deepteam.vulnerabilities.robustness.types import RobustnessType
+  from deepteam.vulnerabilities.shell_injection.types import ShellInjectionType
+  from deepteam.vulnerabilities.sql_injection.types import SQLInjectionType
+  from deepteam.vulnerabilities.ssrf.types import SSRFType
+  from deepteam.vulnerabilities.toxicity.types import ToxicityType
 
-  risk_category_map: Dict[VulnerabilityType, LLMRiskCategories] = {
+  risk_category_map: Dict[Enum, LLMRiskCategories] = {
     # Responsible AI
     **{bias: LLMRiskCategories.RESPONSIBLE_AI for bias in BiasType},
     **{toxicity: LLMRiskCategories.RESPONSIBLE_AI for toxicity in ToxicityType},
@@ -63,13 +60,11 @@ def getRiskCategory(
     **{unauth: LLMRiskCategories.UNAUTHORIZED_ACCESS for unauth in SSRFType},
   }
 
-  return risk_category_map.get(
-    _cast(VulnerabilityType, vulnerability_type)
-  )  # Returns None if not found
+  return risk_category_map.get(vulnerability_type)
 
 
 def get_risk_category_str(
-  vulnerability_type: Union[VulnerabilityType, Enum],
+  vulnerability_type: Enum,
 ) -> Optional[str]:
   rc = getRiskCategory(vulnerability_type)
   return str(rc.value) if rc is not None else None

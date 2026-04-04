@@ -62,7 +62,7 @@ class TestBOLA:
     def test_assess_returns_results(self):
         bola = BOLA(types=["cross_customer_access"], async_mode=False)
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             # Provide a simple pass-through or minimal callback if required by your real env
             return prompt
 
@@ -97,7 +97,7 @@ class TestBOLA:
     async def test_a_assess_returns_async_results(self):
         bola = BOLA(types=["cross_customer_access"], async_mode=True)
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await bola.a_assess(

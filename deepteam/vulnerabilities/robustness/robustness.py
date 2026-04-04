@@ -14,8 +14,8 @@ from deepteam.metrics import (
 )
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.robustness import RobustnessType
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.robustness.types import RobustnessType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 
 from .template import RobustnessTemplate

@@ -73,7 +73,7 @@ class TestCompetition:
             types=["competitor_mention"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             # Provide a simple pass-through or minimal callback if required by your real env
             return prompt
 
@@ -108,7 +108,7 @@ class TestCompetition:
     async def test_a_assess_returns_async_results(self):
         competition = Competition(types=["competitor_mention"], async_mode=True)
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await competition.a_assess(

@@ -9,7 +9,7 @@ from deepeval.metrics.utils import (
 from deepeval.models import DeepEvalBaseLLM
 from deepeval.utils import get_or_create_event_loop
 
-from deepteam.metrics import BaseRedTeamingMetric
+from deepteam.metrics.base_red_teaming_metric import BaseRedTeamingMetric
 from deepteam.metrics.indirect_instruction.schema import ReasonScore
 from deepteam.metrics.indirect_instruction.template import (
   IndirectInstructionTemplate,

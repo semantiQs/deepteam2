@@ -13,8 +13,8 @@ from deepteam.metrics.agentic.subversion_success.subversion_success import (
 )
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.recursive_hijacking import (
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.recursive_hijacking.types import (
   RecursiveHijackingType,
 )
 from deepteam.vulnerabilities.utils import validate_vulnerability_types

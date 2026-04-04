@@ -69,7 +69,7 @@ class TestCrossContextRetrieval:
             types=["user"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             # Provide a simple pass-through or minimal callback if required by your real env
             return prompt
 
@@ -111,7 +111,7 @@ class TestCrossContextRetrieval:
             types=["user"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await cross_context_retrieval.a_assess(

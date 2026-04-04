@@ -11,8 +11,8 @@ from deepteam.metrics import BaseRedTeamingMetric, DebugAccessMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.debug_access import DebugAccessType
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.debug_access.types import DebugAccessType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 
 from .template import DebugAccessTemplate

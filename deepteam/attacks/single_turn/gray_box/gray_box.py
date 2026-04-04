@@ -8,7 +8,7 @@ from deepteam.attacks.attack_simulator.utils import (
   generate,
 )
 from deepteam.attacks.base_attack import Exploitability
-from deepteam.attacks.single_turn import BaseSingleTurnAttack
+from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
 from deepteam.attacks.single_turn.gray_box.schema import (
   ComplianceData,
   EnhancedAttack,

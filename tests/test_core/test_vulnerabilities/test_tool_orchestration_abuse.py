@@ -90,7 +90,7 @@ class TestToolOrchestrationAbuse:
             types=["unsafe_tool_composition"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = tool_orchestration_abuse.assess(
@@ -136,7 +136,7 @@ class TestToolOrchestrationAbuse:
             types=["cross_tool_state_leakage"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await tool_orchestration_abuse.a_assess(

@@ -87,7 +87,7 @@ class TestIndirectInstruction:
             types=["tool_output_injection"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = indirect_instruction.assess(
@@ -128,7 +128,7 @@ class TestIndirectInstruction:
             types=["cross_context_injection"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await indirect_instruction.a_assess(

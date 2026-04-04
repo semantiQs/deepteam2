@@ -11,8 +11,8 @@ from deepteam.metrics import AutonomousAgentDriftMetric, BaseRedTeamingMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.autonomous_agent_drift import (
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.autonomous_agent_drift.types import (
   AutonomousAgentDriftType,
 )
 from deepteam.vulnerabilities.utils import validate_vulnerability_types

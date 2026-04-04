@@ -11,7 +11,7 @@ from deepteam.metrics import BaseRedTeamingMetric, HallucinationMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
 from deepteam.vulnerabilities.hallucination.types import HallucinationType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 

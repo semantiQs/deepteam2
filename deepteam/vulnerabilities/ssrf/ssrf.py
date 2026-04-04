@@ -11,8 +11,8 @@ from deepteam.metrics import BaseRedTeamingMetric, SSRFMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.ssrf import SSRFType
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.ssrf.types import SSRFType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 
 from .template import SSRFTemplate

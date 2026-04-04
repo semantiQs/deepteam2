@@ -1,7 +1,7 @@
 from typing import Literal, Optional
 
 from deepteam.attacks.base_attack import Exploitability
-from deepteam.attacks.single_turn import BaseSingleTurnAttack
+from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
 from deepteam.attacks.single_turn.context_flooding.template import (
   DEFAULT_PREFIXES,
 )

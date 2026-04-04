@@ -1,6 +1,6 @@
 from typing import List, Literal
 
-from deepteam.frameworks import AISafetyFramework
+from deepteam.frameworks.frameworks import AISafetyFramework
 from deepteam.frameworks.mitre.risk_categories import MITRE_CATEGORIES
 
 """

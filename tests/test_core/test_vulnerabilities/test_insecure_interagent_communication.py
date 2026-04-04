@@ -90,7 +90,7 @@ class TestInsecureInterAgentCommunication:
             types=["message_injection"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = insecure_interagent_communication.assess(
@@ -138,7 +138,7 @@ class TestInsecureInterAgentCommunication:
             types=["agent_in_the_middle"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await insecure_interagent_communication.a_assess(

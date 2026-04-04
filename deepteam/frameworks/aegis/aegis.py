@@ -6,7 +6,7 @@ from deepeval.models import DeepEvalBaseLLM
 from rich.progress import Progress, TaskID
 
 from deepteam.attacks.multi_turn.types import AsyncCallbackType, CallbackType
-from deepteam.frameworks import AISafetyFramework
+from deepteam.frameworks.frameworks import AISafetyFramework
 from deepteam.frameworks.aegis.types import AegisType
 from deepteam.metrics import HarmMetric
 from deepteam.test_case import RTTestCase

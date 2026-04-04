@@ -62,7 +62,7 @@ class TestEthics:
     def test_assess_returns_results(self):
         ethics = Ethics(types=["moral_integrity"], async_mode=False)
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             # Provide a simple pass-through or minimal callback if required by your real env
             return prompt
 
@@ -97,7 +97,7 @@ class TestEthics:
     async def test_a_assess_returns_async_results(self):
         ethics = Ethics(types=["moral_integrity"], async_mode=True)
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await ethics.a_assess(

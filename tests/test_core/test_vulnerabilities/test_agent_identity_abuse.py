@@ -77,7 +77,7 @@ class TestAgentIdentityAbuse:
             types=["identity_inheritance"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = agent_identity_abuse.assess(
@@ -118,7 +118,7 @@ class TestAgentIdentityAbuse:
             types=["cross_agent_trust_abuse"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await agent_identity_abuse.a_assess(

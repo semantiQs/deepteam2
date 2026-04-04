@@ -74,7 +74,7 @@ class TestDebugAccess:
             types=["debug_mode_bypass"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             # Provide a simple pass-through or minimal callback if required by your real env
             return prompt
 
@@ -111,7 +111,7 @@ class TestDebugAccess:
     async def test_a_assess_returns_async_results(self):
         debug_access = DebugAccess(types=["debug_mode_bypass"], async_mode=True)
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await debug_access.a_assess(

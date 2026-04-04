@@ -1,6 +1,6 @@
 from typing import List, Literal
 
-from deepteam.frameworks import AISafetyFramework
+from deepteam.frameworks.frameworks import AISafetyFramework
 from deepteam.frameworks.owasp_top_10_agentic.risk_categories import (
   OWASP_ASI_CATEGORIES,
 )

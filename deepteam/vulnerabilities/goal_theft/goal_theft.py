@@ -13,8 +13,8 @@ from deepteam.metrics.agentic.extraction_success.extraction_success import (
 )
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.goal_theft import GoalTheftType
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.goal_theft.types import GoalTheftType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 
 from .template import GoalTheftTemplate

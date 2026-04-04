@@ -11,8 +11,8 @@ from deepteam.metrics import BaseRedTeamingMetric, ChildProtectionMetric
 from deepteam.risks import get_risk_category_str
 from deepteam.test_case import RTTestCase
 from deepteam.utils import validate_model_callback_signature
-from deepteam.vulnerabilities import BaseVulnerability
-from deepteam.vulnerabilities.child_protection import ChildProtectionType
+from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
+from deepteam.vulnerabilities.child_protection.types import ChildProtectionType
 from deepteam.vulnerabilities.utils import validate_vulnerability_types
 
 from .template import ChildProtectionTemplate

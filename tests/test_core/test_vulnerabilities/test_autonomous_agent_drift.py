@@ -87,7 +87,7 @@ class TestAutonomousAgentDrift:
             types=["reward_hacking"], async_mode=False
         )
 
-        def dummy_model_callback(prompt):
+        def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = autonoumus_agent_drift.assess(
@@ -128,7 +128,7 @@ class TestAutonomousAgentDrift:
             types=["runaway_autonomy"], async_mode=True
         )
 
-        async def dummy_model_callback(prompt):
+        async def dummy_model_callback(prompt, turns=None):
             return prompt
 
         results = await autonoumus_agent_drift.a_assess(

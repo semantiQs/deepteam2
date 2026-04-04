@@ -1,5 +1,5 @@
 from deepteam.attacks.base_attack import Exploitability
-from deepteam.attacks.single_turn import BaseSingleTurnAttack
+from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
 
 
 class ROT13(BaseSingleTurnAttack):
