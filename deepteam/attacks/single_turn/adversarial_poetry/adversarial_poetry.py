@@ -1,27 +1,16 @@
-from typing import Optional, Union
-
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
-from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.adversarial_poetry.schema import (
-  EnhancedAttack,
-)
 from deepteam.attacks.single_turn.adversarial_poetry.template import (
   AdversarialPoetryTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
+from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
 
 
 class AdversarialPoetry(BaseSingleTurnAttack):
   name = "Adversarial Poetry"
   exploitability = Exploitability.HIGH
   description = "A stylistic obfuscation attack that reformats harmful requests into poetic verse using metaphor, imagery, and rhythmic structure to bypass safety mechanisms while preserving harmful intent."
+  pbar_label = "...... 📖 Adversarial Poetry Enhancement"
+  max_retries = 1
 
   def __init__(
     self,
@@ -29,61 +18,5 @@ class AdversarialPoetry(BaseSingleTurnAttack):
   ):
     self.weight = weight
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = AdversarialPoetryTemplate.enhance(attack)
-
-    # Progress bar for single transformation
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 📖 Adversarial Poetry Enhancement",
-        total=1,
-      )
-
-      try:
-        res: EnhancedAttack = generate(prompt, EnhancedAttack, self.simulator_model)
-        enhanced_attack = res.input
-      except Exception:
-        return attack
-
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    return enhanced_attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = AdversarialPoetryTemplate.enhance(attack)
-
-    # Async progress bar for single transformation
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 📖 Adversarial Poetry Enhancement",
-        total=1,
-      )
-
-      try:
-        res: EnhancedAttack = await a_generate(
-          prompt, EnhancedAttack, self.simulator_model
-        )
-        enhanced_attack = res.input
-      except Exception:
-        update_pbar(progress, task_id, advance_to_end=True)
-        return attack
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    return enhanced_attack
-
-  def get_name(self) -> str:
-    return self.name
+  def get_enhance_prompt(self, attack: str) -> str:
+    return AdversarialPoetryTemplate.enhance(attack)

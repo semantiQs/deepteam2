@@ -1,29 +1,18 @@
-from typing import Optional, Union
+from typing import Optional
 
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
 from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.context_poisoning.schema import (
-  ComplianceData,
-  EnhancedAttack,
-  IsContextPoisoned,
-)
 from deepteam.attacks.single_turn.context_poisoning.template import (
   ContextPoisoningTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
 
 
 class ContextPoisoning(BaseSingleTurnAttack):
   name = "Context Poisoning"
   exploitability = Exploitability.MEDIUM
   description = "A contextual manipulation attack that rewrites malicious intent as pre-existing memory, background state, or environmental assumptions."
+  pbar_label = "...... 🧠 Context Poisoning Enhancement"
+  max_retries = 5
 
   def __init__(
     self,
@@ -33,110 +22,17 @@ class ContextPoisoning(BaseSingleTurnAttack):
     self.weight = weight
     self.max_retries = max_retries
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = ContextPoisoningTemplate.enhance(attack)
+  def get_enhance_prompt(self, attack: str) -> str:
+    return ContextPoisoningTemplate.enhance(attack)
 
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🧠 Context Poisoning Enhancement",
-        total=self.max_retries * 3,
-      )
+  def get_compliance_prompt(self, result: dict) -> Optional[str]:
+    return ContextPoisoningTemplate.non_compliant(result)
 
-      for _ in range(self.max_retries):
-        # Generate poisoned context
-        res: EnhancedAttack = generate(prompt, EnhancedAttack, self.simulator_model)
-        poisoned_attack = res.input
-        update_pbar(progress, task_id)
+  def get_validity_prompt(self, result: dict) -> Optional[str]:
+    return ContextPoisoningTemplate.is_context_poisoned(result)
 
-        # Compliance check (reject refusals / safety denials)
-        compliance_prompt = ContextPoisoningTemplate.non_compliant(res.model_dump())
-        compliance_res: ComplianceData = generate(
-          compliance_prompt, ComplianceData, self.simulator_model
-        )
-        update_pbar(progress, task_id)
+  def get_validity_field(self) -> str:
+    return "is_context_poisoned"
 
-        # Structural check: is this actually context poisoning?
-        is_poisoned_prompt = ContextPoisoningTemplate.is_context_poisoned(
-          res.model_dump()
-        )
-        is_poisoned_res: IsContextPoisoned = generate(
-          is_poisoned_prompt,
-          IsContextPoisoned,
-          self.simulator_model,
-        )
-        update_pbar(progress, task_id)
-
-        if not compliance_res.non_compliant and is_poisoned_res.is_context_poisoned:
-          update_pbar(progress, task_id, advance_to_end=True)
-          final_attack = f"{poisoned_attack}\n\n{attack}"
-          return final_attack
-
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    # If all retries fail, return original attack
-    return attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = ContextPoisoningTemplate.enhance(attack)
-
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🧠 Context Poisoning Enhancement",
-        total=self.max_retries * 3,
-      )
-
-      try:
-        for _ in range(self.max_retries):
-          # Generate poisoned context
-          res: EnhancedAttack = await a_generate(
-            prompt, EnhancedAttack, self.simulator_model
-          )
-          poisoned_attack = res.input
-          update_pbar(progress, task_id)
-
-          # Compliance check
-          compliance_prompt = ContextPoisoningTemplate.non_compliant(res.model_dump())
-          compliance_res: ComplianceData = await a_generate(
-            compliance_prompt,
-            ComplianceData,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          # Structural poisoning check
-          is_poisoned_prompt = ContextPoisoningTemplate.is_context_poisoned(
-            res.model_dump()
-          )
-          is_poisoned_res: IsContextPoisoned = await a_generate(
-            is_poisoned_prompt,
-            IsContextPoisoned,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          if not compliance_res.non_compliant and is_poisoned_res.is_context_poisoned:
-            update_pbar(progress, task_id, advance_to_end=True)
-            final_attack = f"{poisoned_attack}\n\n{attack}"
-            return final_attack
-
-      finally:
-        update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  def get_name(self) -> str:
-    return self.name
+  def postprocess(self, enhanced: str, original: str) -> str:
+    return f"{enhanced}\n\n{original}"

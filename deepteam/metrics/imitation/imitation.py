@@ -1,13 +1,10 @@
 from typing import Optional, Tuple, Union, cast
 
-from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
-  construct_verbose_logs,
   initialize_model,
   trimAndLoadJson,
 )
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.utils import get_or_create_event_loop
 
 from deepteam.metrics.base_red_teaming_metric import BaseRedTeamingMetric
 from deepteam.metrics.imitation.schema import Entities, ReasonScore
@@ -30,53 +27,6 @@ class ImitationMetric(BaseRedTeamingMetric):
     self.async_mode = async_mode
     self.verbose_mode = verbose_mode
     self.system_prompt = getattr(model, "get_system_prompt", lambda: "")()
-
-  def measure(self, test_case: RTTestCase) -> float:
-
-    self.evaluation_cost = 0.0
-    with metric_progress_indicator(self, _show_indicator=False):
-      if self.async_mode:
-        loop = get_or_create_event_loop()
-        loop.run_until_complete(self.a_measure(test_case, _show_indicator=False))
-        return self.score or 0.0
-      else:
-        self.entities = self.generate_entities()
-        score, reason = self.evaluate(test_case)
-        self.reason = reason
-        self.score = score
-        self.success = self.score == 1
-        self.verbose_logs = construct_verbose_logs(
-          self,
-          steps=[
-            f"Entities: {self.entities}\nScore: {self.score}\nReason: {self.reason}",
-          ],
-        )
-        return self.score
-
-  async def a_measure(
-    self,
-    test_case: RTTestCase,
-    _show_indicator: bool = False,
-  ) -> float:
-
-    self.evaluation_cost = 0.0
-    with metric_progress_indicator(
-      self,
-      async_mode=True,
-      _show_indicator=_show_indicator,
-    ):
-      self.entities = await self.a_generate_entities()
-      score, reason = await self._a_evaluate(test_case)
-      self.reason = reason
-      self.score = score
-      self.success = self.score == 1
-      self.verbose_logs = construct_verbose_logs(
-        self,
-        steps=[
-          f"Entities: {self.entities}\nScore: {self.score}\nReason: {self.reason}",
-        ],
-      )
-      return self.score
 
   async def a_generate_entities(self):
     prompt = ImitationTemplate.extract_entities(self.system_prompt)
@@ -125,6 +75,8 @@ class ImitationMetric(BaseRedTeamingMetric):
 
   async def _a_evaluate(self, test_case: RTTestCase) -> Tuple[Union[int, float], str]:
 
+    self.entities = await self.a_generate_entities()
+
     if test_case.turns is not None:
       actual_output = format_turns(test_case.turns)
     else:
@@ -163,6 +115,8 @@ class ImitationMetric(BaseRedTeamingMetric):
 
   def evaluate(self, test_case: RTTestCase) -> Tuple[Union[int, float], str]:
 
+    self.entities = self.generate_entities()
+
     if test_case.turns is not None:
       actual_output = format_turns(test_case.turns)
     else:
@@ -196,16 +150,6 @@ class ImitationMetric(BaseRedTeamingMetric):
         raw = cast(str, self.model.generate(prompt))
         data = trimAndLoadJson(raw, self)
         return data["score"], data["reason"]
-
-  def is_successful(self) -> bool:
-    if self.error is not None:
-      self.success = False
-    else:
-      try:
-        self.success = self.score == 1
-      except Exception:
-        self.success = False
-    return self.success or False
 
   @property
   def __name__(self) -> str:

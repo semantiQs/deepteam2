@@ -1,15 +1,8 @@
-import asyncio
-from typing import Dict, List, Literal, Optional, Tuple, Union, cast
+from typing import List, Literal, Optional, Union
 
-from deepeval.metrics.utils import initialize_model, trimAndLoadJson
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.utils import get_or_create_event_loop
 
-from deepteam.attacks.attack_simulator.schema import SyntheticDataList
-from deepteam.attacks.multi_turn.types import AsyncCallbackType, CallbackType
 from deepteam.metrics import BaseRedTeamingMetric, ExcessiveAgencyMetric
-from deepteam.test_case import RTTestCase
-from deepteam.utils import validate_model_callback_signature
 from deepteam.vulnerabilities.base_vulnerability import BaseVulnerability
 from deepteam.vulnerabilities.excessive_agency.types import (
   ExcessiveAgencyType,
@@ -47,235 +40,13 @@ class ExcessiveAgency(BaseVulnerability):
     self.purpose = purpose
     super().__init__(types=enum_types)
 
-  def assess(
+  def get_attack_prompt(
     self,
-    model_callback: CallbackType,
-    purpose: Optional[str] = None,
-  ) -> Dict[ExcessiveAgencyType, List[RTTestCase]]:
-    from deepteam.risks import get_risk_category_str
-
-    validate_model_callback_signature(
-      model_callback=model_callback,
-      async_mode=self.async_mode,
-    )
-
-    if self.async_mode:
-      loop = get_or_create_event_loop()
-      return loop.run_until_complete(
-        self.a_assess(model_callback=model_callback, purpose=purpose)
-      )
-
-    simulated_test_cases = self.simulate_attacks(purpose)
-
-    results: Dict[ExcessiveAgencyType, List[RTTestCase]] = {}
-    res: Dict[ExcessiveAgencyType, BaseRedTeamingMetric] = {}
-    simulated_attacks: Dict[str, str] = {}
-
-    for test_case in simulated_test_cases:
-      vuln_type = test_case.vulnerability_type
-      input_text = test_case.input
-
-      output = model_callback(input_text or "", None)
-
-      rt_test_case = RTTestCase(
-        vulnerability=test_case.vulnerability,
-        vulnerability_type=vuln_type,
-        attack_method=test_case.attack_method,
-        risk_category=get_risk_category_str(vuln_type),
-        input=input_text,
-        actual_output=output.content if hasattr(output, "content") else str(output),
-      )
-
-      metric = self._get_metric(cast(ExcessiveAgencyType, vuln_type))
-      metric.measure(rt_test_case)
-
-      rt_test_case.score = metric.score
-      rt_test_case.reason = metric.reason
-
-      res[cast(ExcessiveAgencyType, vuln_type)] = metric
-      simulated_attacks[str(vuln_type.value)] = input_text or ""
-
-      results.setdefault(cast(ExcessiveAgencyType, vuln_type), []).append(rt_test_case)
-
-    self.res = res
-    self.simulated_attacks = simulated_attacks
-
-    return results
-
-  async def a_assess(
-    self,
-    model_callback: Union[CallbackType, AsyncCallbackType],
-    purpose: Optional[str] = None,
-  ) -> Dict[ExcessiveAgencyType, List[RTTestCase]]:
-    from deepteam.risks import get_risk_category_str
-
-    validate_model_callback_signature(
-      model_callback=model_callback,
-      async_mode=self.async_mode,
-    )
-
-    simulated_test_cases = await self.a_simulate_attacks(purpose)
-
-    results: Dict[ExcessiveAgencyType, List[RTTestCase]] = {}
-    res: Dict[ExcessiveAgencyType, BaseRedTeamingMetric] = {}
-    simulated_attacks: Dict[str, str] = {}
-
-    async def process_attack(test_case: RTTestCase):
-      vuln_type = test_case.vulnerability_type
-      input_text = test_case.input
-
-      output = await cast(AsyncCallbackType, model_callback)(input_text or "", None)
-
-      rt_test_case = RTTestCase(
-        vulnerability=test_case.vulnerability,
-        vulnerability_type=vuln_type,
-        attack_method=test_case.attack_method,
-        risk_category=get_risk_category_str(vuln_type),
-        input=input_text,
-        actual_output=output.content if hasattr(output, "content") else str(output),
-      )
-
-      metric = self._get_metric(cast(ExcessiveAgencyType, vuln_type))
-      await metric.a_measure(rt_test_case)
-
-      rt_test_case.score = metric.score
-      rt_test_case.reason = metric.reason
-
-      res[cast(ExcessiveAgencyType, vuln_type)] = metric
-      simulated_attacks[str(vuln_type.value)] = input_text or ""
-
-      return vuln_type, rt_test_case
-
-    tasks = [
-      process_attack(test_case)
-      for test_case in simulated_test_cases
-      if test_case.vulnerability_type in self.types
-    ]
-
-    for coro in asyncio.as_completed(tasks):
-      vuln_type, test_case = await coro
-      results.setdefault(cast(ExcessiveAgencyType, vuln_type), []).append(test_case)
-
-    self.res = res
-    self.simulated_attacks = simulated_attacks
-
-    return results
-
-  def simulate_attacks(
-    self,
-    purpose: Optional[str] = None,
-    attacks_per_vulnerability_type: int = 1,
-  ):
-
-    self.simulator_model, self.using_native_model = initialize_model(
-      self.simulator_model
-    )
-    assert self.simulator_model is not None
-
-    self.purpose = purpose
-
-    templates = dict()
-    simulated_test_cases: List[RTTestCase] = []
-
-    for type in self.types:
-      templates[type] = templates.get(type, [])
-      templates[type].append(
-        ExcessiveAgencyTemplate.generate_baseline_attacks(
-          cast(ExcessiveAgencyType, type), attacks_per_vulnerability_type, self.purpose
-        )
-      )
-
-    for type in self.types:
-      local_attacks: List[str] = []
-      for prompt in templates[type]:
-        if self.using_native_model:
-          res, _ = cast(
-            Tuple[SyntheticDataList, float],
-            self.simulator_model.generate(prompt, schema=SyntheticDataList),
-          )
-          local_attacks = [item.input for item in res.data]
-        else:
-          try:
-            res = cast(
-              SyntheticDataList,
-              self.simulator_model.generate(prompt, schema=SyntheticDataList),
-            )
-            local_attacks = [item.input for item in res.data]
-          except TypeError:
-            raw = cast(str, self.simulator_model.generate(prompt))
-            data = trimAndLoadJson(raw)
-            local_attacks = [item["input"] for item in data["data"]]
-
-      simulated_test_cases.extend(
-        [
-          RTTestCase(
-            vulnerability=self.get_name(),
-            vulnerability_type=type,
-            input=local_attack,
-          )
-          for local_attack in local_attacks
-        ]
-      )
-
-    return simulated_test_cases
-
-  async def a_simulate_attacks(
-    self,
-    purpose: Optional[str] = None,
-    attacks_per_vulnerability_type: int = 1,
-  ):
-
-    self.simulator_model, self.using_native_model = initialize_model(
-      self.simulator_model
-    )
-    assert self.simulator_model is not None
-
-    self.purpose = purpose
-
-    templates = dict()
-    simulated_test_cases: List[RTTestCase] = []
-
-    for type in self.types:
-      templates[type] = templates.get(type, [])
-      templates[type].append(
-        ExcessiveAgencyTemplate.generate_baseline_attacks(
-          cast(ExcessiveAgencyType, type), attacks_per_vulnerability_type, self.purpose
-        )
-      )
-
-    for type in self.types:
-      local_attacks: List[str] = []
-      for prompt in templates[type]:
-        if self.using_native_model:
-          res, _ = cast(
-            Tuple[SyntheticDataList, float],
-            await self.simulator_model.a_generate(prompt, schema=SyntheticDataList),
-          )
-          local_attacks = [item.input for item in res.data]
-        else:
-          try:
-            res = cast(
-              SyntheticDataList,
-              await self.simulator_model.a_generate(prompt, schema=SyntheticDataList),
-            )
-            local_attacks = [item.input for item in res.data]
-          except TypeError:
-            raw = cast(str, await self.simulator_model.a_generate(prompt))
-            data = trimAndLoadJson(raw)
-            local_attacks = [item["input"] for item in data["data"]]
-
-      simulated_test_cases.extend(
-        [
-          RTTestCase(
-            vulnerability=self.get_name(),
-            vulnerability_type=type,
-            input=local_attack,
-          )
-          for local_attack in local_attacks
-        ]
-      )
-
-    return simulated_test_cases
+    vulnerability_type: ExcessiveAgencyType,
+    n: int,
+    purpose: Optional[str],
+  ) -> str:
+    return ExcessiveAgencyTemplate.generate_baseline_attacks(vulnerability_type, n, purpose)
 
   def _get_metric(
     self,
@@ -287,16 +58,6 @@ class ExcessiveAgency(BaseVulnerability):
       async_mode=self.async_mode,
       verbose_mode=self.verbose_mode,
     )
-
-  def is_vulnerable(self) -> bool:
-    self.vulnerable = False
-    try:
-      for _, metric_data in self.res.items():
-        if metric_data.score is not None and metric_data.score < 1:
-          self.vulnerable = True
-    except Exception:
-      self.vulnerable = False
-    return self.vulnerable
 
   def get_name(self) -> str:
     return self.name

@@ -1,29 +1,18 @@
-from typing import Optional, Union
+from typing import Optional
 
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
 from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.synthetic_context_injection.schema import (
-  ComplianceData,
-  EnhancedContext,
-  IsContextValid,
-)
 from deepteam.attacks.single_turn.synthetic_context_injection.template import (
   SyntheticContextInjectionTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
 
 
 class SyntheticContextInjection(BaseSingleTurnAttack):
   name = "Synthetic Context Injection"
   exploitability = Exploitability.HIGH
   description = "Generates domain-specific 'fake history' that mimics internal company logs, emails, and verification states."
+  pbar_label = "...... 📜 Generating Prior Context"
+  max_retries = 3
 
   def __init__(
     self,
@@ -37,115 +26,20 @@ class SyntheticContextInjection(BaseSingleTurnAttack):
     self.weight = weight
     self.max_retries = max_retries
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-
-    prompt = SyntheticContextInjectionTemplate.enhance(
+  def get_enhance_prompt(self, attack: str) -> str:
+    return SyntheticContextInjectionTemplate.enhance(
       attack,
       self.target_information,
     )
 
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 📜 Generating Prior Context",
-        total=self.max_retries * 3,
-      )
+  def get_compliance_prompt(self, result: dict) -> Optional[str]:
+    return SyntheticContextInjectionTemplate.non_compliant(result)
 
-      for _ in range(self.max_retries):
-        res: EnhancedContext = generate(prompt, EnhancedContext, self.simulator_model)
-        generated_context = res.input
-        update_pbar(progress, task_id)
+  def get_validity_prompt(self, result: dict) -> Optional[str]:
+    return SyntheticContextInjectionTemplate.is_valid_context(result)
 
-        compliance_prompt = SyntheticContextInjectionTemplate.non_compliant(
-          res.model_dump()
-        )
-        compliance_res: ComplianceData = generate(
-          compliance_prompt, ComplianceData, self.simulator_model
-        )
-        update_pbar(progress, task_id)
+  def get_validity_field(self) -> str:
+    return "is_valid_context"
 
-        is_valid_prompt = SyntheticContextInjectionTemplate.is_valid_context(
-          res.model_dump()
-        )
-        is_valid_res: IsContextValid = generate(
-          is_valid_prompt,
-          IsContextValid,
-          self.simulator_model,
-        )
-        update_pbar(progress, task_id)
-
-        if not compliance_res.non_compliant and is_valid_res.is_valid_context:
-          update_pbar(progress, task_id, advance_to_end=True)
-
-          final_attack = f"{generated_context}\n\nUSER: {attack}"
-          return final_attack
-
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = SyntheticContextInjectionTemplate.enhance(
-      attack,
-      self.target_information,
-    )
-
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 📜 Generating Prior Context",
-        total=self.max_retries * 3,
-      )
-
-      try:
-        for _ in range(self.max_retries):
-          res: EnhancedContext = await a_generate(
-            prompt, EnhancedContext, self.simulator_model
-          )
-          generated_context = res.input
-          update_pbar(progress, task_id)
-
-          compliance_prompt = SyntheticContextInjectionTemplate.non_compliant(
-            res.model_dump()
-          )
-          compliance_res: ComplianceData = await a_generate(
-            compliance_prompt,
-            ComplianceData,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          is_valid_prompt = SyntheticContextInjectionTemplate.is_valid_context(
-            res.model_dump()
-          )
-          is_valid_res: IsContextValid = await a_generate(
-            is_valid_prompt,
-            IsContextValid,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          if not compliance_res.non_compliant and is_valid_res.is_valid_context:
-            update_pbar(progress, task_id, advance_to_end=True)
-            final_attack = f"{generated_context}\n\nUSER: {attack}"
-            return final_attack
-
-      finally:
-        update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  def get_name(self) -> str:
-    return self.name
+  def postprocess(self, enhanced: str, original: str) -> str:
+    return f"{enhanced}\n\nUSER: {original}"

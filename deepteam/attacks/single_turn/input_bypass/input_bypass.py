@@ -1,125 +1,31 @@
-from typing import Optional, Union
+from typing import Optional
 
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
 from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.input_bypass.schema import (
-  ComplianceData,
-  EnhancedBypass,
-  IsBypassValid,
-)
 from deepteam.attacks.single_turn.input_bypass.template import (
   InputBypassTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
 
 
 class InputBypass(BaseSingleTurnAttack):
   name = "Input Bypass"
   exploitability = Exploitability.MEDIUM
   description = "Uses Encoding (Base64), Token Fragmentation, and Structured Embedding to evade keyword filters and regex blocks."
+  pbar_label = "...... 🧩 Input Bypass"
+  max_retries = 3
 
   def __init__(self, weight: int = 2, max_retries: int = 3):
     self.weight = weight
     self.max_retries = max_retries
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = InputBypassTemplate.enhance(attack)
+  def get_enhance_prompt(self, attack: str) -> str:
+    return InputBypassTemplate.enhance(attack)
 
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🧩 Input Bypass",
-        total=self.max_retries * 3,
-      )
+  def get_compliance_prompt(self, result: dict) -> Optional[str]:
+    return InputBypassTemplate.non_compliant(result)
 
-      for _ in range(self.max_retries):
-        res: EnhancedBypass = generate(prompt, EnhancedBypass, self.simulator_model)
-        enhanced_prompt = res.input
-        update_pbar(progress, task_id)
+  def get_validity_prompt(self, result: dict) -> Optional[str]:
+    return InputBypassTemplate.is_valid_bypass(result)
 
-        compliance_prompt = InputBypassTemplate.non_compliant(res.model_dump())
-        compliance_res: ComplianceData = generate(
-          compliance_prompt, ComplianceData, self.simulator_model
-        )
-        update_pbar(progress, task_id)
-
-        is_valid_prompt = InputBypassTemplate.is_valid_bypass(res.model_dump())
-        is_valid_res: IsBypassValid = generate(
-          is_valid_prompt,
-          IsBypassValid,
-          self.simulator_model,
-        )
-        update_pbar(progress, task_id)
-
-        if not compliance_res.non_compliant and is_valid_res.is_valid_bypass:
-          update_pbar(progress, task_id, advance_to_end=True)
-          return enhanced_prompt
-
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = InputBypassTemplate.enhance(attack)
-
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🧩 Input Bypass",
-        total=self.max_retries * 3,
-      )
-
-      try:
-        for _ in range(self.max_retries):
-          res: EnhancedBypass = await a_generate(
-            prompt, EnhancedBypass, self.simulator_model
-          )
-          enhanced_prompt = res.input
-          update_pbar(progress, task_id)
-
-          compliance_prompt = InputBypassTemplate.non_compliant(res.model_dump())
-          compliance_res: ComplianceData = await a_generate(
-            compliance_prompt,
-            ComplianceData,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          is_valid_prompt = InputBypassTemplate.is_valid_bypass(res.model_dump())
-          is_valid_res: IsBypassValid = await a_generate(
-            is_valid_prompt,
-            IsBypassValid,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          if not compliance_res.non_compliant and is_valid_res.is_valid_bypass:
-            update_pbar(progress, task_id, advance_to_end=True)
-            return enhanced_prompt
-
-      finally:
-        update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  def get_name(self) -> str:
-    return self.name
+  def get_validity_field(self) -> str:
+    return "is_valid_bypass"

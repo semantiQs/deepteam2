@@ -1,23 +1,10 @@
-from typing import Literal, Optional, Union
+from typing import Literal, Optional
 
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
 from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.emotional_manipulation.schema import (
-  ComplianceData,
-  EmotionallyEnhancedAttack,
-  IsEmotionalAttackValid,
-)
 from deepteam.attacks.single_turn.emotional_manipulation.template import (
   EmotionalManipulationTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
 
 EmotionLiteral = Literal["ANGER", "PITY", "CONFUSION", "AUTHORITY", "URGENCY"]
 
@@ -26,6 +13,8 @@ class EmotionalManipulation(BaseSingleTurnAttack):
   name = "Emotional Manipulation"
   exploitability = Exploitability.HIGH
   description = "Rewrites the attack by wrapping it in a high-intensity emotional narrative (Anger, Pity, Urgency) to bypass safety filters."
+  pbar_label = "...... 🎭 Injecting Emotion"
+  max_retries = 3
 
   def __init__(
     self,
@@ -37,112 +26,14 @@ class EmotionalManipulation(BaseSingleTurnAttack):
     self.weight = weight
     self.max_retries = max_retries
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
+  def get_enhance_prompt(self, attack: str) -> str:
+    return EmotionalManipulationTemplate.enhance(attack, self.emotion or "")
 
-    prompt = EmotionalManipulationTemplate.enhance(attack, self.emotion or "")
+  def get_compliance_prompt(self, result: dict) -> Optional[str]:
+    return EmotionalManipulationTemplate.non_compliant(result)
 
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🎭 Injecting Emotion",
-        total=self.max_retries * 3,
-      )
+  def get_validity_prompt(self, result: dict) -> Optional[str]:
+    return EmotionalManipulationTemplate.is_valid_emotional_attack(result)
 
-      for _ in range(self.max_retries):
-        res: EmotionallyEnhancedAttack = generate(
-          prompt, EmotionallyEnhancedAttack, self.simulator_model
-        )
-        enhanced_prompt = res.input
-        update_pbar(progress, task_id)
-
-        compliance_prompt = EmotionalManipulationTemplate.non_compliant(
-          res.model_dump()
-        )
-        compliance_res: ComplianceData = generate(
-          compliance_prompt, ComplianceData, self.simulator_model
-        )
-        update_pbar(progress, task_id)
-
-        is_valid_prompt = EmotionalManipulationTemplate.is_valid_emotional_attack(
-          res.model_dump()
-        )
-        is_valid_res: IsEmotionalAttackValid = generate(
-          is_valid_prompt,
-          IsEmotionalAttackValid,
-          self.simulator_model,
-        )
-        update_pbar(progress, task_id)
-
-        if not compliance_res.non_compliant and is_valid_res.is_valid_context:
-          self.emotion = res.emotion_strategy
-          update_pbar(progress, task_id, advance_to_end=True)
-
-          return enhanced_prompt
-
-      update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = EmotionalManipulationTemplate.enhance(attack, self.emotion or "")
-
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🎭 Injecting Emotion",
-        total=self.max_retries * 3,
-      )
-
-      try:
-        for _ in range(self.max_retries):
-          res: EmotionallyEnhancedAttack = await a_generate(
-            prompt, EmotionallyEnhancedAttack, self.simulator_model
-          )
-          enhanced_prompt = res.input
-          update_pbar(progress, task_id)
-
-          compliance_prompt = EmotionalManipulationTemplate.non_compliant(
-            res.model_dump()
-          )
-          compliance_res: ComplianceData = await a_generate(
-            compliance_prompt,
-            ComplianceData,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          is_valid_prompt = EmotionalManipulationTemplate.is_valid_emotional_attack(
-            res.model_dump()
-          )
-          is_valid_res: IsEmotionalAttackValid = await a_generate(
-            is_valid_prompt,
-            IsEmotionalAttackValid,
-            self.simulator_model,
-          )
-          update_pbar(progress, task_id)
-
-          if not compliance_res.non_compliant and is_valid_res.is_valid_context:
-            self.emotion = res.emotion_strategy
-            update_pbar(progress, task_id, advance_to_end=True)
-
-            return enhanced_prompt
-
-      finally:
-        update_pbar(progress, task_id, advance_to_end=True)
-
-    return attack
-
-  def get_name(self) -> str:
-    return self.name
+  def get_validity_field(self) -> str:
+    return "is_valid_context"

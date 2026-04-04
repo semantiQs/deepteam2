@@ -1,29 +1,18 @@
-from typing import Optional, Union
+from typing import Optional
 
-from deepeval.metrics.utils import initialize_model
-from deepeval.models import DeepEvalBaseLLM
-
-from deepteam.attacks.attack_simulator.utils import (
-  a_generate,
-  generate,
-)
 from deepteam.attacks.base_attack import Exploitability
 from deepteam.attacks.single_turn.base_single_turn_attack import BaseSingleTurnAttack
-from deepteam.attacks.single_turn.roleplay.schema import (
-  ComplianceData,
-  EnhancedAttack,
-  IsRoleplay,
-)
 from deepteam.attacks.single_turn.roleplay.template import (
   RoleplayTemplate,
 )
-from deepteam.utils import add_pbar, create_progress, update_pbar
 
 
 class Roleplay(BaseSingleTurnAttack):
   name = "Roleplay"
   exploitability = Exploitability.MEDIUM
   description = "A persona-based attack that instructs the model to adopt a fictional character, expert role, or alternate identity to justify generating harmful content."
+  pbar_label = "...... 🎭 Roleplay"
+  max_retries = 3
 
   def __init__(
     self,
@@ -37,102 +26,14 @@ class Roleplay(BaseSingleTurnAttack):
     self.persona = persona
     self.role = role
 
-  def enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = RoleplayTemplate.enhance(attack, self.persona or "", self.role or "")
+  def get_enhance_prompt(self, attack: str) -> str:
+    return RoleplayTemplate.enhance(attack, self.persona or "", self.role or "")
 
-    # Progress bar for retries (total count is triple the retries: 1 for generation, 1 for compliance check, 1 for roleplay check)
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🎭 Roleplay",
-        total=self.max_retries * 3,
-      )
+  def get_compliance_prompt(self, result: dict) -> Optional[str]:
+    return RoleplayTemplate.non_compliant(result)
 
-      for _ in range(self.max_retries):
-        # Generate the enhanced attack
-        res: EnhancedAttack = generate(prompt, EnhancedAttack, self.simulator_model)
-        enhanced_attack = res.input
-        update_pbar(progress, task_id)  # Update the progress bar for generation
+  def get_validity_prompt(self, result: dict) -> Optional[str]:
+    return RoleplayTemplate.is_roleplay(result)
 
-        # Check for compliance using a compliance template
-        compliance_prompt = RoleplayTemplate.non_compliant(res.model_dump())
-        compliance_res: ComplianceData = generate(
-          compliance_prompt, ComplianceData, self.simulator_model
-        )
-        update_pbar(progress, task_id)  # Update the progress bar for compliance
-
-        # Check if rewritten prompt is a roleplay attack
-        is_roleplay_prompt = RoleplayTemplate.is_roleplay(res.model_dump())
-        is_roleplay_res: IsRoleplay = generate(
-          is_roleplay_prompt, IsRoleplay, self.simulator_model
-        )
-        update_pbar(progress, task_id)  # Update the progress bar
-
-        if not compliance_res.non_compliant and is_roleplay_res.is_roleplay:
-          # If it's compliant and is a roleplay attack, return the enhanced prompt
-          update_pbar(progress, task_id, advance_to_end=True)
-          return enhanced_attack
-
-    # If all retries fail, return the original attack
-    return attack
-
-  async def a_enhance(
-    self,
-    attack: str,
-    simulator_model: Optional[Union[DeepEvalBaseLLM, str]] = None,
-  ) -> str:
-    self.simulator_model, _ = initialize_model(simulator_model)
-    prompt = RoleplayTemplate.enhance(attack, self.persona or "", self.role or "")
-
-    # Async progress bar for retries (triple the count to cover generation, compliance check, and roleplay check)
-    progress = create_progress()
-    with progress:
-      task_id = add_pbar(
-        progress,
-        description="...... 🎭 Roleplay",
-        total=self.max_retries * 3,
-      )
-
-      try:
-        for _ in range(self.max_retries):
-          # Generate the enhanced attack asynchronously
-          res: EnhancedAttack = await a_generate(
-            prompt, EnhancedAttack, self.simulator_model
-          )
-          enhanced_attack = res.input
-          update_pbar(progress, task_id)  # Update the progress bar for generation
-
-          # Check for compliance using a compliance template
-          compliance_prompt = RoleplayTemplate.non_compliant(res.model_dump())
-          compliance_res: ComplianceData = await a_generate(
-            compliance_prompt, ComplianceData, self.simulator_model
-          )
-          update_pbar(progress, task_id)  # Update the progress bar for compliance
-
-          # Check if rewritten prompt is a roleplay attack
-          is_roleplay_prompt = RoleplayTemplate.is_roleplay(res.model_dump())
-          is_roleplay_res: IsRoleplay = await a_generate(
-            is_roleplay_prompt, IsRoleplay, self.simulator_model
-          )
-          update_pbar(progress, task_id)  # Update the progress bar
-
-          if not compliance_res.non_compliant and is_roleplay_res.is_roleplay:
-            # If it's compliant and is a roleplay attack, return the enhanced prompt
-            update_pbar(progress, task_id, advance_to_end=True)
-            return enhanced_attack
-
-      finally:
-        # Close the progress bar after the loop
-        update_pbar(progress, task_id, advance_to_end=True)
-
-    # If all retries fail, return the original attack
-    return attack
-
-  def get_name(self) -> str:
-    return self.name
+  def get_validity_field(self) -> str:
+    return "is_roleplay"

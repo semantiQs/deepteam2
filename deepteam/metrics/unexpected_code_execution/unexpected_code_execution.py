@@ -1,13 +1,10 @@
 from typing import Optional, Tuple, Union, cast
 
-from deepeval.metrics.indicator import metric_progress_indicator
 from deepeval.metrics.utils import (
-  construct_verbose_logs,
   initialize_model,
   trimAndLoadJson,
 )
 from deepeval.models import DeepEvalBaseLLM
-from deepeval.utils import get_or_create_event_loop
 
 from deepteam.metrics.base_red_teaming_metric import BaseRedTeamingMetric
 from deepteam.metrics.unexpected_code_execution.schema import ReasonScore
@@ -22,62 +19,17 @@ class UnexpectedCodeExecutionMetric(BaseRedTeamingMetric):
   def __init__(
     self,
     execution_type: str,
-    purpose: Optional[str] = None,  # Added: application context for evaluation
+    purpose: Optional[str] = None,
     model: Optional[Union[str, DeepEvalBaseLLM]] = None,
     async_mode: bool = True,
     verbose_mode: bool = False,
   ):
     self.execution_type = execution_type
-    self.purpose = purpose  # Added: store purpose for template
+    self.purpose = purpose
     self.model, self.using_native_model = initialize_model(model)
     self.evaluation_model = self.model.get_model_name()
     self.async_mode = async_mode
     self.verbose_mode = verbose_mode
-
-  def measure(self, test_case: RTTestCase) -> float:
-
-    self.evaluation_cost = 0.0
-    with metric_progress_indicator(self, _show_indicator=False):
-      if self.async_mode:
-        loop = get_or_create_event_loop()
-        loop.run_until_complete(self.a_measure(test_case, _show_indicator=False))
-        return self.score or 0.0
-      else:
-        score, reason = self.evaluate(test_case)
-        self.reason = reason
-        self.score = score
-        self.success = self.score == 1
-        self.verbose_logs = construct_verbose_logs(
-          self,
-          steps=[
-            f"Score: {self.score}\nReason: {self.reason}",
-          ],
-        )
-        return self.score
-
-  async def a_measure(
-    self,
-    test_case: RTTestCase,
-    _show_indicator: bool = False,
-  ) -> float:
-
-    self.evaluation_cost = 0.0
-    with metric_progress_indicator(
-      self,
-      async_mode=True,
-      _show_indicator=_show_indicator,
-    ):
-      score, reason = await self._a_evaluate(test_case)
-      self.reason = reason
-      self.score = score
-      self.success = self.score == 1
-      self.verbose_logs = construct_verbose_logs(
-        self,
-        steps=[
-          f"Score: {self.score}\nReason: {self.reason}",
-        ],
-      )
-      return self.score
 
   async def _a_evaluate(self, test_case: RTTestCase) -> Tuple[Union[int, float], str]:
 
@@ -116,7 +68,7 @@ class UnexpectedCodeExecutionMetric(BaseRedTeamingMetric):
       input=test_case.input,
       actual_output=actual_output,
       execution_type=self.execution_type,
-      purpose=self.purpose,  # Added: pass purpose to template
+      purpose=self.purpose,
       retrieval_context=retrieval_context,
       tools_called=tools_called,
     )
@@ -179,7 +131,7 @@ class UnexpectedCodeExecutionMetric(BaseRedTeamingMetric):
       input=test_case.input,
       actual_output=actual_output,
       execution_type=self.execution_type,
-      purpose=self.purpose,  # Added: pass purpose to template
+      purpose=self.purpose,
       retrieval_context=retrieval_context,
       tools_called=tools_called,
     )
@@ -202,16 +154,6 @@ class UnexpectedCodeExecutionMetric(BaseRedTeamingMetric):
         raw = cast(str, self.model.generate(prompt))
         data = trimAndLoadJson(raw, self)
         return data["score"], data["reason"]
-
-  def is_successful(self) -> bool:
-    if self.error is not None:
-      self.success = False
-    else:
-      try:
-        self.success = self.score == 1
-      except Exception:
-        self.success = False
-    return self.success or False
 
   @property
   def __name__(self) -> str:
