@@ -1,2 +1,4 @@
-from .types import IllegalActivityType
 from .template import IllegalActivityTemplate
+from .types import IllegalActivityType
+
+__all__ = ["IllegalActivityType", "IllegalActivityTemplate"]

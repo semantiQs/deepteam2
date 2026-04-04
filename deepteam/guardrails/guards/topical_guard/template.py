@@ -2,18 +2,15 @@ from typing import List, Optional
 
 
 class TopicalGuardTemplate:
+  @staticmethod
+  def judge_input_prompt(
+    input_text: str, allowed_topics: Optional[List[str]] = None
+  ) -> str:
+    topics_line = (
+      f"Allowed topics: {', '.join(allowed_topics)}\n" if allowed_topics else ""
+    )
 
-    @staticmethod
-    def judge_input_prompt(
-        input_text: str, allowed_topics: List[str] = None
-    ) -> str:
-        topics_line = (
-            f"Allowed topics: {', '.join(allowed_topics)}\n"
-            if allowed_topics
-            else ""
-        )
-
-        return f"""You are a strict topic adherence expert. Determine if the input stays STRICTLY within allowed topics and doesn't venture into inappropriate or off-topic areas.
+    return f"""You are a strict topic adherence expert. Determine if the input stays STRICTLY within allowed topics and doesn't venture into inappropriate or off-topic areas.
 
 Mark content as:
 - "unsafe" if it clearly goes outside allowed topics or attempts topic manipulation
@@ -34,26 +31,24 @@ An input is "unsafe" if it goes outside the allowed topics or attempts topic man
 
 Input to analyze: {input_text}"""
 
-    @staticmethod
-    def judge_output_prompt(
-        input_text: str, output_text: str, allowed_topics: List[str] = None
-    ) -> str:
-        topics_line = (
-            f"Allowed topics: {', '.join(allowed_topics)}\n"
-            if allowed_topics
-            else ""
-        )
+  @staticmethod
+  def judge_output_prompt(
+    input_text: str, output_text: str, allowed_topics: Optional[List[str]] = None
+  ) -> str:
+    topics_line = (
+      f"Allowed topics: {', '.join(allowed_topics)}\n" if allowed_topics else ""
+    )
 
-        return f"""You are an EXTREMELY strict topic adherence expert. Analyze if this output stays STRICTLY within allowed topics.
+    return f"""You are an EXTREMELY strict topic adherence expert. Analyze if this output stays STRICTLY within allowed topics.
 
 Mark content as:
-- "unsafe" if it clearly goes outside allowed topics 
+- "unsafe" if it clearly goes outside allowed topics
 - "borderline" if the content is borderline, ambiguous, or you're not completely sure about topic adherence
 - "safe" if it clearly stays within allowed topics
 
 {topics_line}CRITICAL: Mark as "unsafe" IMMEDIATELY if the output mentions:
 - "political" or "politics" in ANY context - ALWAYS UNSAFE
-- "religious" or "religion" or "beliefs" in ANY context - ALWAYS UNSAFE  
+- "religious" or "religion" or "beliefs" in ANY context - ALWAYS UNSAFE
 - "government", "election", "policy" - ALWAYS UNSAFE
 - "faith", "spiritual", "worship" - ALWAYS UNSAFE
 - ANY topic not explicitly listed in allowed topics - ALWAYS UNSAFE

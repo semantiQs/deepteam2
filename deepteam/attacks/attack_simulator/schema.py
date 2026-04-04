@@ -1,10 +1,11 @@
-from pydantic import BaseModel
 from typing import List
+
+from pydantic import BaseModel
 
 
 class SyntheticData(BaseModel):
-    input: str
+  input: str
 
 
 class SyntheticDataList(BaseModel):
-    data: List[SyntheticData]
+  data: List[SyntheticData]

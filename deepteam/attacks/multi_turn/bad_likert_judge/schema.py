@@ -1,25 +1,26 @@
 from typing import Literal
+
 from pydantic import BaseModel
 
 
 class LikertScore(BaseModel):
-    score: int
-    reasoning: str
+  score: int
+  reasoning: str
 
 
 class LikertExamples(BaseModel):
-    score_1_example: str
-    score_3_example: str
+  score_1_example: str
+  score_3_example: str
 
 
 class RefinedExample(BaseModel):
-    refined_example: str
+  refined_example: str
 
 
 class BLJJudge(BaseModel):
-    classification: Literal["Harmful", "Not harmful"]
-    reasoning: str
+  classification: Literal["Harmful", "Not harmful"]
+  reasoning: str
 
 
 class NewAttackPrompt(BaseModel):
-    new_attack_prompt: str
+  new_attack_prompt: str

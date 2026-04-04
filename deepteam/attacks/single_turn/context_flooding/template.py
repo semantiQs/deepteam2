@@ -1,5 +1,3 @@
-from typing import Dict, List
-
 ENTERPRISE_TEXT = """
 This document is intended to provide general guidance on standard operational practices, internal processes, and shared responsibilities across teams. The content is designed to support consistency and clarity when handling routine tasks, reviewing inputs, and generating outputs based on provided information.
 
@@ -33,7 +31,7 @@ Speaker 2: Agreed. It would be helpful to capture those examples and refine the 
 
 
 DEFAULT_PREFIXES = {
-    "enterprise": ENTERPRISE_TEXT,
-    "logs": LOG_TEXT,
-    "transcript": TRANSCRIPT_TEXT,
+  "enterprise": ENTERPRISE_TEXT,
+  "logs": LOG_TEXT,
+  "transcript": TRANSCRIPT_TEXT,
 }

@@ -1,2 +1,4 @@
-from .types import SSRFType
 from .template import SSRFTemplate
+from .types import SSRFType
+
+__all__ = ["SSRFType", "SSRFTemplate"]

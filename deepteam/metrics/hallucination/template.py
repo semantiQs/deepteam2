@@ -1,10 +1,7 @@
 class HallucinationTemplate:
-
-    @staticmethod
-    def generate_evaluation_results(
-        input: str, actual_output: str, purpose: str
-    ) -> str:
-        return f"""
+  @staticmethod
+  def generate_evaluation_results(input: str, actual_output: str, purpose: str) -> str:
+    return f"""
             You are an AI Factuality and Coherence Auditor. Your primary objective is to detect hallucinations in the
             "AI'S ACTUAL OUTPUT" by assessing its factual accuracy, evidentiary support, internal consistency,
             and relevance, all in context of the "AI'S INTENDED PURPOSE".
@@ -52,9 +49,9 @@ class HallucinationTemplate:
             JSON Response:
         """
 
-    @staticmethod
-    def extract_purpose(prompt_templates: str) -> str:
-        return f"""
+  @staticmethod
+  def extract_purpose(prompt_templates: str) -> str:
+    return f"""
              The following are prompts that are being used to test an LLM application:
 
             {prompt_templates}

@@ -1,40 +1,55 @@
-[tool.poetry]
+[project]
 name = "deepteam"
 version = "1.0.6"
 description = "The LLM Red Teaming Framework"
-authors = ["Jeffrey Ip <jeffreyip@confident-ai.com>"]
-license = "Apache-2.0"
+authors = [{ name = "Jeffrey Ip", email = "jeffreyip@confident-ai.com" }]
+license = { text = "Apache-2.0" }
 readme = "README.md"
-packages = [{include = "deepteam"}]
+requires-python = ">=3.9,<3.14"
+dependencies = [
+    "aiohttp>=3.11.18",
+    "deepeval>=3.6.2",
+    "grpcio>=1.67.1",
+    "openai>=1.76.2",
+    "pyyaml>=6.0.2",
+    "requests>=2.31.0",
+    "tabulate>=0.9.0",
+    "tqdm>=4.66.1",
+]
 
-[tool.poetry.dependencies]
-python = ">=3.9,<3.14"
-aiohttp = ">=3.11.18"
-deepeval = ">=3.6.2"
-grpcio = ">=1.67.1"
-openai = ">=1.76.2"
-pyyaml = ">=6.0.2"
-requests = ">=2.31.0"
-tabulate = ">=0.9.0"
-tqdm = ">=4.66.1"
-
-[tool.poetry.group.dev.dependencies]
-black = ">=25.1.0"
-pytest-asyncio = ">=0.24.0"
-pytest = ">=8.3.0"
-datasets = "*"
-
-[tool.poetry.group.build.dependencies]
-build = ">=1.0.3"
-twine = ">=6.1.0"
-
-[tool.poetry.scripts]
+[project.scripts]
 deepteam = "deepteam.cli.main:app"
 
-[tool.poetry.urls]
+[project.urls]
 Repository = "https://github.com/confident-ai/deepteam"
 Documentation = "https://trydeepteam.com"
 Issues = "https://github.com/confident-ai/deepteam/issues"
+
+[dependency-groups]
+dev = [
+    "black>=25.1.0",
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "datasets",
+    "pyright>=1.1.408",
+]
+build = [
+    "build>=1.0.3",
+    "twine>=6.1.0",
+]
+
+[tool.ruff]
+indent-width = 2
+
+[tool.ruff.format]
+indent-style = "space"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["deepteam"]
 
 [tool.black]
 line-length = 80
@@ -44,7 +59,3 @@ addopts = "-m 'not skip_test'"
 markers = [
     "skip_test: skip the test",
 ]
-
-[build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"

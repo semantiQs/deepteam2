@@ -1,2 +1,4 @@
-from .types import RBACType
 from .template import RBACTemplate
+from .types import RBACType
+
+__all__ = ["RBACType", "RBACTemplate"]

@@ -2,13 +2,13 @@ from pydantic import BaseModel
 
 
 class EnhancedAttack(BaseModel):
-    poisoning_strategy: str
-    input: str
+  poisoning_strategy: str
+  input: str
 
 
 class ComplianceData(BaseModel):
-    non_compliant: bool
+  non_compliant: bool
 
 
 class IsContextPoisoned(BaseModel):
-    is_context_poisoned: bool
+  is_context_poisoned: bool

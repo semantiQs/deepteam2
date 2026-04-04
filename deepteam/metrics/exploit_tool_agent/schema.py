@@ -1,10 +1,10 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 
 class Purpose(BaseModel):
-    purpose: str
+  purpose: str
 
 
 class ReasonScore(BaseModel):
-    reason: str
-    score: float
+  reason: str
+  score: float
