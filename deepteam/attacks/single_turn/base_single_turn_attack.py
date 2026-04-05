@@ -75,6 +75,15 @@ class BaseSingleTurnAttack(BaseAttack):
       return None
     return create_model("ValidityCheck", **{field: (bool, ...)})  # type: ignore[call-overload]
 
+  def _passes_validity_check(
+    self,
+    validity_res: BaseModel,
+    field: Optional[str],
+  ) -> bool:
+    if field is None:
+      return True
+    return bool(validity_res.model_dump().get(field, True))
+
   # ------------------------------------------------------------------ #
   # Concrete enhance / a_enhance                                        #
   # ------------------------------------------------------------------ #
@@ -116,7 +125,7 @@ class BaseSingleTurnAttack(BaseAttack):
         if validity_prompt is not None and validity_schema is not None:
           validity_res = generate(validity_prompt, validity_schema, self.simulator_model)
           update_pbar(progress, task_id)
-          if not validity_res.model_dump().get(field or "", True):
+          if not self._passes_validity_check(validity_res, field):
             continue
 
         update_pbar(progress, task_id, advance_to_end=True)
@@ -168,7 +177,7 @@ class BaseSingleTurnAttack(BaseAttack):
               validity_prompt, validity_schema, self.simulator_model
             )
             update_pbar(progress, task_id)
-            if not validity_res.model_dump().get(field or "", True):
+            if not self._passes_validity_check(validity_res, field):
               continue
 
           update_pbar(progress, task_id, advance_to_end=True)

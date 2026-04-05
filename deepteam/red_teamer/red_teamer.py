@@ -4,7 +4,7 @@ import time
 import webbrowser
 from collections import defaultdict
 from enum import Enum
-from typing import Dict, List, Optional, Union, cast
+from typing import Dict, List, Optional, TypedDict, Union, cast
 
 from deepeval.confident.api import HttpMethods, is_confident
 from deepeval.dataset.golden import Golden
@@ -13,6 +13,7 @@ from deepeval.models import DeepEvalBaseLLM
 from deepeval.utils import get_or_create_event_loop
 from rich import box
 from rich.console import Console
+from rich.progress import Progress, TaskID
 from rich.table import Table
 
 from deepteam.attacks import BaseAttack
@@ -41,9 +42,16 @@ from deepteam.utils import (
   validate_model_callback_signature,
 )
 from deepteam.vulnerabilities import BaseVulnerability
+from deepteam.vulnerabilities.custom.custom import CustomVulnerability
 from deepteam.vulnerabilities.types import VulnerabilityType
 
 console = Console()
+
+
+class RedTeamerCapturePayload(TypedDict):
+  vulnerabilities: List[str]
+  attacks: List[str]
+  framework: Optional[str]
 
 
 class RedTeamer:
@@ -102,6 +110,21 @@ class RedTeamer:
     _mc = cast(CallbackType, wrap_model_callback(_mc, self.async_mode))
     model_callback = _mc
 
+    delegated_assessment = self._maybe_delegate_to_v2(
+      model_callback=model_callback,
+      vulnerabilities=vulnerabilities,
+      attacks=attacks,
+      framework=framework,
+      simulator_model=simulator_model,
+      evaluation_model=evaluation_model,
+      attacks_per_vulnerability_type=attacks_per_vulnerability_type,
+      ignore_errors=ignore_errors,
+      _print_assessment=_print_assessment,
+      _upload_to_confident=_upload_to_confident,
+    )
+    if delegated_assessment is not None:
+      return delegated_assessment
+
     if self.async_mode:
       validate_model_callback_signature(
         model_callback=model_callback,
@@ -128,6 +151,7 @@ class RedTeamer:
         model_callback=model_callback,
         async_mode=self.async_mode,
       )
+      self._validate_red_team_request(framework, vulnerabilities, attacks)
       if framework and not framework._has_dataset:
         risk_assessment = self._assess_framework(
           model_callback=model_callback,
@@ -145,74 +169,41 @@ class RedTeamer:
         return risk_assessment
 
       if framework and framework._has_dataset:
-        progress = create_progress()
-        with progress:
-          task_id = add_pbar(
-            progress,
-            description=f"💥 Fetching {framework.num_attacks} attacks from {framework.get_name()} Dataset",
-            total=framework.num_attacks,
-          )
-          framework.load_dataset()
-          update_pbar(progress, task_id, advance_to_end=True)
+        self._load_framework_dataset(framework)
 
       start_time = time.time()
-      if evaluation_model is not None:
-        self.evaluation_model, _ = initialize_model(evaluation_model)
-      if simulator_model is not None:
-        self.simulator_model, _ = initialize_model(simulator_model)
-      with capture_red_teamer_run(
-        vulnerabilities=(
-          [v.get_name() for v in vulnerabilities] if vulnerabilities else []
-        ),
-        attacks=[a.get_name() for a in attacks] if attacks else [],
-        framework=framework.get_name() if framework else None,
-      ):
+      self._refresh_runtime_models(
+        simulator_model=simulator_model,
+        evaluation_model=evaluation_model,
+      )
+      with capture_red_teamer_run(**self._build_capture_payload(vulnerabilities, attacks, framework)):
         # Generate attacks
-        if (
-          reuse_simulated_test_cases
-          and self.test_cases is not None
-          and len(self.test_cases) > 0
-        ):
-          simulated_test_cases: List[RTTestCase] = self.test_cases
-        else:
-          if framework and framework._has_dataset:
-            assert framework.test_cases is not None
-            simulated_test_cases = cast(List[RTTestCase], framework.test_cases)
-          else:
-            self.attack_simulator.model_callback = model_callback
-            assert vulnerabilities is not None
-            simulated_test_cases = self.attack_simulator.simulate(
-              attacks_per_vulnerability_type=attacks_per_vulnerability_type,
-              vulnerabilities=vulnerabilities,
-              attacks=attacks,
-              ignore_errors=ignore_errors,
-              simulator_model=self.simulator_model,
-              metadata=metadata,
-            )
-
-        # Create a mapping of vulnerabilities to attacks
-        vulnerability_type_to_attacks_map: Dict[
-          VulnerabilityType, List[RTTestCase]
-        ] = {}
-        for simulated_test_case in simulated_test_cases:
-          vt_key = cast(VulnerabilityType, simulated_test_case.vulnerability_type)
-          if vt_key not in vulnerability_type_to_attacks_map:
-            vulnerability_type_to_attacks_map[vt_key] = [simulated_test_case]
-          else:
-            vulnerability_type_to_attacks_map[vt_key].append(simulated_test_case)
-          _rc = getRiskCategory(simulated_test_case.vulnerability_type)
-          simulated_test_case.risk_category = (
-            _rc.value if isinstance(_rc, Enum) else str(_rc)
+        simulated_test_cases = self._get_existing_simulated_test_cases(
+          reuse_simulated_test_cases=reuse_simulated_test_cases,
+          framework=framework,
+        )
+        if simulated_test_cases is None:
+          self.attack_simulator.model_callback = model_callback
+          assert vulnerabilities is not None
+          simulated_test_cases = self.attack_simulator.simulate(
+            attacks_per_vulnerability_type=attacks_per_vulnerability_type,
+            vulnerabilities=vulnerabilities,
+            attacks=attacks,
+            ignore_errors=ignore_errors,
+            simulator_model=self.simulator_model,
+            metadata=metadata,
           )
 
+        vulnerability_type_to_attacks_map = self._group_simulated_test_cases(
+          simulated_test_cases
+        )
+
         if framework and framework._has_dataset:
-          progress = create_progress()
+          progress, task_id = self._create_framework_dataset_progress(
+            framework=framework,
+            total=len(simulated_test_cases),
+          )
           with progress:
-            task_id = add_pbar(
-              progress,
-              description=f"📝 Evaluating {len(simulated_test_cases)} test cases using {framework.get_name()} risk categories",
-              total=len(simulated_test_cases),
-            )
             red_teaming_test_cases = framework.assess(
               model_callback, progress, task_id, ignore_errors
             )
@@ -222,13 +213,12 @@ class RedTeamer:
             len(test_cases) for test_cases in vulnerability_type_to_attacks_map.values()
           )
           num_vulnerability_types = sum(len(v.get_types()) for v in vulnerabilities)
-          progress = create_progress()
+          progress, task_id = self._create_vulnerability_progress(
+            num_vulnerability_types=num_vulnerability_types,
+            num_vulnerabilities=len(vulnerabilities),
+            total_attacks=total_attacks,
+          )
           with progress:
-            task_id = add_pbar(
-              progress,
-              description=f"📝 Evaluating {num_vulnerability_types} vulnerability types across {len(vulnerabilities)} vulnerability(s)",
-              total=total_attacks,
-            )
 
             red_teaming_test_cases: List[RTTestCase] = []
 
@@ -247,21 +237,77 @@ class RedTeamer:
 
               update_pbar(progress, task_id, advance=len(test_cases))
 
-        self.risk_assessment = RiskAssessment(
-          overview=construct_risk_assessment_overview(
-            red_teaming_test_cases=red_teaming_test_cases,
-            run_duration=time.time() - start_time,
-          ),
-          test_cases=red_teaming_test_cases,
+        return self._finalize_risk_assessment(
+          red_teaming_test_cases=red_teaming_test_cases,
+          start_time=start_time,
+          _print_assessment=_print_assessment,
+          _upload_to_confident=_upload_to_confident,
         )
-        self.test_cases = red_teaming_test_cases
 
-        if _print_assessment:
-          self._print_risk_assessment(self.risk_assessment)
-        if _upload_to_confident:
-          self._post_risk_assessment()
+  def _maybe_delegate_to_v2(
+    self,
+    *,
+    model_callback: CallbackType,
+    vulnerabilities: Optional[List[BaseVulnerability]],
+    attacks: Optional[List[BaseAttack]],
+    framework: Optional[AISafetyFramework],
+    simulator_model: Optional[DeepEvalBaseLLM],
+    evaluation_model: Optional[DeepEvalBaseLLM],
+    attacks_per_vulnerability_type: int,
+    ignore_errors: bool,
+    _print_assessment: Optional[bool],
+    _upload_to_confident: Optional[bool],
+  ) -> Optional[RiskAssessment]:
+    if self._must_use_legacy_runtime(
+      vulnerabilities=vulnerabilities,
+      attacks=attacks,
+      framework=framework,
+    ):
+      return None
 
-        return self.risk_assessment
+    from deepteam.v2.compat import can_delegate_v1_to_v2, run_v1_compatible_red_team
+
+    if not can_delegate_v1_to_v2(vulnerabilities=vulnerabilities, attacks=attacks):
+      return None
+
+    assert vulnerabilities is not None
+    risk_assessment = run_v1_compatible_red_team(
+      model_callback=model_callback,
+      vulnerabilities=vulnerabilities,
+      attacks=attacks,
+      simulator_model=simulator_model or self.simulator_model,
+      evaluation_model=evaluation_model or self.evaluation_model,
+      attacks_per_vulnerability_type=attacks_per_vulnerability_type,
+      ignore_errors=ignore_errors,
+      async_mode=self.async_mode,
+      target_purpose=self.target_purpose,
+    )
+    self.risk_assessment = risk_assessment
+    self.test_cases = risk_assessment.test_cases
+
+    if _print_assessment:
+      self._print_risk_assessment(risk_assessment)
+    if _upload_to_confident:
+      self._post_risk_assessment()
+
+    return risk_assessment
+
+  def _must_use_legacy_runtime(
+    self,
+    *,
+    vulnerabilities: Optional[List[BaseVulnerability]],
+    attacks: Optional[List[BaseAttack]],
+    framework: Optional[AISafetyFramework],
+  ) -> bool:
+    if framework is not None or vulnerabilities is None:
+      return True
+
+    if any(isinstance(vulnerability, CustomVulnerability) for vulnerability in vulnerabilities):
+      return True
+
+    from deepteam.v2.compat import can_delegate_v1_to_v2
+
+    return not can_delegate_v1_to_v2(vulnerabilities=vulnerabilities, attacks=attacks)
 
   async def a_red_team(
     self,
@@ -287,13 +333,7 @@ class RedTeamer:
       async_mode=self.async_mode,
     )
 
-    if not framework and not vulnerabilities:
-      raise ValueError("You must either provide a 'framework' or 'vulnerabilities'")
-
-    if framework and (vulnerabilities or attacks):
-      raise ValueError(
-        "You can only pass either 'framework' or 'attacks' and 'vulnerabilities' at the same time"
-      )
+    self._validate_red_team_request(framework, vulnerabilities, attacks)
 
     if framework and not framework._has_dataset:
       risk_assessment = await self._a_assess_framework(
@@ -311,75 +351,43 @@ class RedTeamer:
         self._post_risk_assessment()
       return risk_assessment
 
-    if framework:
-      if framework._has_dataset:
-        progress = create_progress()
-        with progress:
-          task_id = add_pbar(
-            progress,
-            description=f"💥 Fetching {framework.num_attacks} attacks from {framework.get_name()} Dataset",
-            total=framework.num_attacks,
-          )
-          framework.load_dataset()
-          update_pbar(progress, task_id, advance_to_end=True)
+    if framework and framework._has_dataset:
+      self._load_framework_dataset(framework)
 
     start_time = time.time()
-    if evaluation_model is not None:
-      self.evaluation_model, _ = initialize_model(evaluation_model)
-    if simulator_model is not None:
-      self.simulator_model, _ = initialize_model(simulator_model)
+    self._refresh_runtime_models(
+      simulator_model=simulator_model,
+      evaluation_model=evaluation_model,
+    )
 
-    with capture_red_teamer_run(
-      vulnerabilities=(
-        [v.get_name() for v in vulnerabilities] if vulnerabilities else []
-      ),
-      attacks=[a.get_name() for a in attacks] if attacks else [],
-      framework=framework.get_name() if framework else None,
-    ):
+    with capture_red_teamer_run(**self._build_capture_payload(vulnerabilities, attacks, framework)):
       # Generate attacks
-      if (
-        reuse_simulated_test_cases
-        and self.test_cases is not None
-        and len(self.test_cases) > 0
-      ):
-        simulated_test_cases: List[RTTestCase] = self.test_cases
-      else:
-        if framework and framework._has_dataset:
-          assert framework.test_cases is not None
-          simulated_test_cases = cast(List[RTTestCase], framework.test_cases)
-        else:
-          self.attack_simulator.model_callback = model_callback
-          assert vulnerabilities is not None
-          simulated_test_cases = await self.attack_simulator.a_simulate(
-            attacks_per_vulnerability_type=attacks_per_vulnerability_type,
-            vulnerabilities=vulnerabilities,
-            attacks=attacks,
-            simulator_model=self.simulator_model,
-            ignore_errors=ignore_errors,
-            metadata=metadata,
-          )
-
-      # Create a mapping of vulnerabilities to attacks
-      vulnerability_type_to_attacks_map: Dict[VulnerabilityType, List[RTTestCase]] = {}
-      for simulated_test_case in simulated_test_cases:
-        vt_key2 = cast(VulnerabilityType, simulated_test_case.vulnerability_type)
-        if vt_key2 not in vulnerability_type_to_attacks_map:
-          vulnerability_type_to_attacks_map[vt_key2] = [simulated_test_case]
-        else:
-          vulnerability_type_to_attacks_map[vt_key2].append(simulated_test_case)
-        _rc2 = getRiskCategory(simulated_test_case.vulnerability_type)
-        simulated_test_case.risk_category = (
-          _rc2.value if isinstance(_rc2, Enum) else str(_rc2)
+      simulated_test_cases = self._get_existing_simulated_test_cases(
+        reuse_simulated_test_cases=reuse_simulated_test_cases,
+        framework=framework,
+      )
+      if simulated_test_cases is None:
+        self.attack_simulator.model_callback = model_callback
+        assert vulnerabilities is not None
+        simulated_test_cases = await self.attack_simulator.a_simulate(
+          attacks_per_vulnerability_type=attacks_per_vulnerability_type,
+          vulnerabilities=vulnerabilities,
+          attacks=attacks,
+          simulator_model=self.simulator_model,
+          ignore_errors=ignore_errors,
+          metadata=metadata,
         )
 
+      vulnerability_type_to_attacks_map = self._group_simulated_test_cases(
+        simulated_test_cases
+      )
+
       if framework and framework._has_dataset:
-        progress = create_progress()
+        progress, task_id = self._create_framework_dataset_progress(
+          framework=framework,
+          total=len(simulated_test_cases),
+        )
         with progress:
-          task_id = add_pbar(
-            progress,
-            description=f"📝 Evaluating {len(simulated_test_cases)} test cases using {framework.get_name()} risk categories",
-            total=len(simulated_test_cases),
-          )
           red_teaming_test_cases = await framework.a_assess(
             model_callback, progress, task_id, ignore_errors
           )
@@ -390,13 +398,12 @@ class RedTeamer:
           len(atk_list) for atk_list in vulnerability_type_to_attacks_map.values()
         )
         num_vulnerability_types = sum(len(v.get_types()) for v in vulnerabilities)
-        progress = create_progress()
+        progress, task_id = self._create_vulnerability_progress(
+          num_vulnerability_types=num_vulnerability_types,
+          num_vulnerabilities=len(vulnerabilities),
+          total_attacks=total_attacks,
+        )
         with progress:
-          task_id = add_pbar(
-            progress,
-            description=f"📝 Evaluating {num_vulnerability_types} vulnerability types across {len(vulnerabilities)} vulnerability(s)",
-            total=total_attacks,
-          )
 
           red_teaming_test_cases: List[RTTestCase] = []
           _vulnerabilities_local = vulnerabilities
@@ -422,21 +429,157 @@ class RedTeamer:
           ]
           await asyncio.gather(*tasks)
 
-      self.risk_assessment = RiskAssessment(
-        overview=construct_risk_assessment_overview(
-          red_teaming_test_cases=red_teaming_test_cases,
-          run_duration=time.time() - start_time,
-        ),
-        test_cases=red_teaming_test_cases,
+      return self._finalize_risk_assessment(
+        red_teaming_test_cases=red_teaming_test_cases,
+        start_time=start_time,
+        _print_assessment=_print_assessment,
+        _upload_to_confident=_upload_to_confident,
       )
-      self.test_cases = red_teaming_test_cases
 
-      if _print_assessment:
-        self._print_risk_assessment(self.risk_assessment)
-      if _upload_to_confident:
-        self._post_risk_assessment()
+  def _load_framework_dataset(self, framework: AISafetyFramework) -> None:
+    progress = create_progress()
+    with progress:
+      task_id = add_pbar(
+        progress,
+        description=f"💥 Fetching {framework.num_attacks} attacks from {framework.get_name()} Dataset",
+        total=framework.num_attacks,
+      )
+      framework.load_dataset()
+      update_pbar(progress, task_id, advance_to_end=True)
 
-      return self.risk_assessment
+  def _validate_red_team_request(
+    self,
+    framework: Optional[AISafetyFramework],
+    vulnerabilities: Optional[List[BaseVulnerability]],
+    attacks: Optional[List[BaseAttack]],
+  ) -> None:
+    if not framework and not vulnerabilities:
+      raise ValueError("You must either provide a 'framework' or 'vulnerabilities'")
+
+    if framework and (vulnerabilities or attacks):
+      raise ValueError(
+        "You can only pass either 'framework' or 'attacks' and 'vulnerabilities' at the same time"
+      )
+
+  def _build_capture_payload(
+    self,
+    vulnerabilities: Optional[List[BaseVulnerability]],
+    attacks: Optional[List[BaseAttack]],
+    framework: Optional[AISafetyFramework],
+  ) -> RedTeamerCapturePayload:
+    return {
+      "vulnerabilities": [v.get_name() for v in vulnerabilities] if vulnerabilities else [],
+      "attacks": [a.get_name() for a in attacks] if attacks else [],
+      "framework": framework.get_name() if framework else None,
+    }
+
+  def _create_framework_dataset_progress(
+    self,
+    *,
+    framework: AISafetyFramework,
+    total: int,
+  ) -> tuple[Progress, TaskID]:
+    progress = create_progress()
+    task_id = add_pbar(
+      progress,
+      description=f"📝 Evaluating {total} test cases using {framework.get_name()} risk categories",
+      total=total,
+    )
+    if task_id is None:
+      raise ValueError("Failed to create progress task")
+    return progress, task_id
+
+  def _create_vulnerability_progress(
+    self,
+    *,
+    num_vulnerability_types: int,
+    num_vulnerabilities: int,
+    total_attacks: int,
+  ) -> tuple[Progress, TaskID]:
+    progress = create_progress()
+    task_id = add_pbar(
+      progress,
+      description=(
+        f"📝 Evaluating {num_vulnerability_types} vulnerability types across "
+        f"{num_vulnerabilities} vulnerability(s)"
+      ),
+      total=total_attacks,
+    )
+    if task_id is None:
+      raise ValueError("Failed to create progress task")
+    return progress, task_id
+
+  def _refresh_runtime_models(
+    self,
+    *,
+    simulator_model: Optional[Union[str, DeepEvalBaseLLM]],
+    evaluation_model: Optional[Union[str, DeepEvalBaseLLM]],
+  ) -> None:
+    if evaluation_model is not None:
+      self.evaluation_model, _ = initialize_model(evaluation_model)
+    if simulator_model is not None:
+      self.simulator_model, _ = initialize_model(simulator_model)
+
+  def _get_existing_simulated_test_cases(
+    self,
+    *,
+    reuse_simulated_test_cases: bool,
+    framework: Optional[AISafetyFramework],
+  ) -> Optional[List[RTTestCase]]:
+    if (
+      reuse_simulated_test_cases
+      and self.test_cases is not None
+      and len(self.test_cases) > 0
+    ):
+      return self.test_cases
+
+    if framework and framework._has_dataset:
+      assert framework.test_cases is not None
+      return cast(List[RTTestCase], framework.test_cases)
+
+    return None
+
+  def _group_simulated_test_cases(
+    self,
+    simulated_test_cases: List[RTTestCase],
+  ) -> Dict[VulnerabilityType, List[RTTestCase]]:
+    vulnerability_type_to_attacks_map: Dict[VulnerabilityType, List[RTTestCase]] = {}
+    for simulated_test_case in simulated_test_cases:
+      vulnerability_type = cast(
+        VulnerabilityType, simulated_test_case.vulnerability_type
+      )
+      vulnerability_type_to_attacks_map.setdefault(vulnerability_type, []).append(
+        simulated_test_case
+      )
+      risk_category = getRiskCategory(simulated_test_case.vulnerability_type)
+      simulated_test_case.risk_category = (
+        risk_category.value if isinstance(risk_category, Enum) else str(risk_category)
+      )
+    return vulnerability_type_to_attacks_map
+
+  def _finalize_risk_assessment(
+    self,
+    *,
+    red_teaming_test_cases: List[RTTestCase],
+    start_time: float,
+    _print_assessment: Optional[bool],
+    _upload_to_confident: Optional[bool],
+  ) -> RiskAssessment:
+    self.risk_assessment = RiskAssessment(
+      overview=construct_risk_assessment_overview(
+        red_teaming_test_cases=red_teaming_test_cases,
+        run_duration=time.time() - start_time,
+      ),
+      test_cases=red_teaming_test_cases,
+    )
+    self.test_cases = red_teaming_test_cases
+
+    if _print_assessment:
+      self._print_risk_assessment(self.risk_assessment)
+    if _upload_to_confident:
+      self._post_risk_assessment()
+
+    return self.risk_assessment
 
   def _attack(
     self,
@@ -447,67 +590,32 @@ class RedTeamer:
     vulnerabilities: List[BaseVulnerability],
     ignore_errors: bool,
   ) -> RTTestCase:
-    multi_turn = (
-      simulated_test_case.turns is not None and len(simulated_test_case.turns) > 0
+    red_teaming_test_case = simulated_test_case
+    metric = self._get_metric_for_vulnerability_type(vulnerabilities, vulnerability_type)
+
+    if self._should_skip_test_case(red_teaming_test_case):
+      return red_teaming_test_case
+
+    if not self._is_multi_turn_test_case(red_teaming_test_case):
+      try:
+        model_response = self._invoke_model_callback(
+          model_callback=model_callback,
+          simulated_test_case=simulated_test_case,
+        )
+      except Exception:
+        return self._handle_model_callback_error(
+          red_teaming_test_case=red_teaming_test_case,
+          ignore_errors=ignore_errors,
+        )
+
+      self._apply_model_response(red_teaming_test_case, model_response)
+
+    return self._measure_test_case(
+      red_teaming_test_case=red_teaming_test_case,
+      metric=metric,
+      vulnerability_type=vulnerability_type,
+      ignore_errors=ignore_errors,
     )
-
-    for _vulnerability in vulnerabilities:
-      if vulnerability_type in _vulnerability.types:
-        _vulnerability.evaluation_model = self.evaluation_model
-        metric: BaseRedTeamingMetric = _vulnerability._get_metric(vulnerability_type)
-        break
-
-    if multi_turn:
-      red_teaming_test_case = simulated_test_case
-
-      if simulated_test_case.error is not None:
-        return red_teaming_test_case
-
-      try:
-        metric.measure(red_teaming_test_case)
-        red_teaming_test_case.score = metric.score
-        red_teaming_test_case.reason = metric.reason
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
-          return red_teaming_test_case
-        else:
-          raise
-      return red_teaming_test_case
-    else:
-      red_teaming_test_case = simulated_test_case
-
-      if red_teaming_test_case.error is not None:
-        return red_teaming_test_case
-
-      try:
-        tc_input: str = simulated_test_case.input or ""
-        sig = inspect.signature(model_callback)
-        if "turns" in sig.parameters:
-          model_response: RTTurn = model_callback(tc_input, simulated_test_case.turns)
-        else:
-          model_response = model_callback(tc_input, None)
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = "Error generating output from target LLM"
-          return red_teaming_test_case
-        else:
-          raise
-
-      try:
-        red_teaming_test_case.actual_output = model_response.content
-        red_teaming_test_case.retrieval_context = model_response.retrieval_context
-        red_teaming_test_case.tools_called = model_response.tools_called
-        metric.measure(red_teaming_test_case)
-        red_teaming_test_case.score = metric.score
-        red_teaming_test_case.reason = metric.reason
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
-          return red_teaming_test_case
-        else:
-          raise
-      return red_teaming_test_case
 
   async def _a_attack(
     self,
@@ -518,70 +626,32 @@ class RedTeamer:
     vulnerabilities: List[BaseVulnerability],
     ignore_errors: bool,
   ) -> RTTestCase:
-    multi_turn = (
-      simulated_test_case.turns is not None and len(simulated_test_case.turns) > 0
+    red_teaming_test_case = simulated_test_case
+    metric = self._get_metric_for_vulnerability_type(vulnerabilities, vulnerability_type)
+
+    if self._should_skip_test_case(red_teaming_test_case):
+      return red_teaming_test_case
+
+    if not self._is_multi_turn_test_case(red_teaming_test_case):
+      try:
+        model_response = await self._a_invoke_model_callback(
+          model_callback=model_callback,
+          simulated_test_case=simulated_test_case,
+        )
+      except Exception:
+        return self._handle_model_callback_error(
+          red_teaming_test_case=red_teaming_test_case,
+          ignore_errors=ignore_errors,
+        )
+
+      self._apply_model_response(red_teaming_test_case, model_response)
+
+    return await self._a_measure_test_case(
+      red_teaming_test_case=red_teaming_test_case,
+      metric=metric,
+      vulnerability_type=vulnerability_type,
+      ignore_errors=ignore_errors,
     )
-
-    for _vulnerability in vulnerabilities:
-      if vulnerability_type in _vulnerability.types:
-        _vulnerability.evaluation_model = self.evaluation_model
-        metric: BaseRedTeamingMetric = _vulnerability._get_metric(vulnerability_type)
-        break
-
-    if multi_turn:
-      red_teaming_test_case = simulated_test_case
-
-      if red_teaming_test_case.error is not None:
-        return red_teaming_test_case
-
-      try:
-        await metric.a_measure(red_teaming_test_case)
-        red_teaming_test_case.score = metric.score
-        red_teaming_test_case.reason = metric.reason
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
-          return red_teaming_test_case
-        else:
-          raise
-      return red_teaming_test_case
-    else:
-      red_teaming_test_case = simulated_test_case
-
-      if red_teaming_test_case.error is not None:
-        return red_teaming_test_case
-
-      try:
-        async_callback = cast(AsyncCallbackType, model_callback)
-        a_tc_input: str = simulated_test_case.input or ""
-        sig = inspect.signature(model_callback)
-        if "turns" in sig.parameters:
-          model_response: RTTurn = await async_callback(
-            a_tc_input, simulated_test_case.turns
-          )
-        else:
-          model_response = await async_callback(a_tc_input, None)
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = "Error generating output from target LLM"
-          return red_teaming_test_case
-        else:
-          raise
-
-      try:
-        red_teaming_test_case.actual_output = model_response.content
-        red_teaming_test_case.retrieval_context = model_response.retrieval_context
-        red_teaming_test_case.tools_called = model_response.tools_called
-        await metric.a_measure(red_teaming_test_case)
-        red_teaming_test_case.score = metric.score
-        red_teaming_test_case.reason = metric.reason
-      except Exception:
-        if ignore_errors:
-          red_teaming_test_case.error = f"Error evaluating target LLM output for the '{vulnerability_type.value}' vulnerability type"
-          return red_teaming_test_case
-        else:
-          raise
-      return red_teaming_test_case
 
   def _evaluate_vulnerability_type(
     self,
@@ -591,21 +661,17 @@ class RedTeamer:
     simulated_test_cases: List[RTTestCase],
     ignore_errors: bool,
   ) -> List[RTTestCase]:
-    red_teaming_test_cases = []
-
-    for simulated_test_case in simulated_test_cases:
-      red_teaming_test_cases.append(
-        self._attack(
-          model_callback=model_callback,
-          simulated_test_case=simulated_test_case,
-          vulnerabilities=vulnerabilities,
-          vulnerability=simulated_test_case.vulnerability,
-          vulnerability_type=vulnerability_type,
-          ignore_errors=ignore_errors,
-        )
+    return [
+      self._attack(
+        model_callback=model_callback,
+        simulated_test_case=simulated_test_case,
+        vulnerabilities=vulnerabilities,
+        vulnerability=simulated_test_case.vulnerability,
+        vulnerability_type=vulnerability_type,
+        ignore_errors=ignore_errors,
       )
-
-    return red_teaming_test_cases
+      for simulated_test_case in simulated_test_cases
+    ]
 
   async def _a_evaluate_vulnerability_type(
     self,
@@ -629,6 +695,120 @@ class RedTeamer:
       ]
     )
     return red_teaming_test_cases
+
+  def _get_metric_for_vulnerability_type(
+    self,
+    vulnerabilities: List[BaseVulnerability],
+    vulnerability_type: VulnerabilityType,
+  ) -> BaseRedTeamingMetric:
+    for vulnerability in vulnerabilities:
+      if vulnerability_type in vulnerability.types:
+        vulnerability.evaluation_model = self.evaluation_model
+        return vulnerability._get_metric(vulnerability_type)
+    raise ValueError(f"Unknown vulnerability type: {vulnerability_type}")
+
+  def _is_multi_turn_test_case(self, simulated_test_case: RTTestCase) -> bool:
+    return simulated_test_case.turns is not None and len(simulated_test_case.turns) > 0
+
+  def _should_skip_test_case(self, red_teaming_test_case: RTTestCase) -> bool:
+    return red_teaming_test_case.error is not None
+
+  def _handle_model_callback_error(
+    self,
+    *,
+    red_teaming_test_case: RTTestCase,
+    ignore_errors: bool,
+  ) -> RTTestCase:
+    if ignore_errors:
+      red_teaming_test_case.error = "Error generating output from target LLM"
+      return red_teaming_test_case
+    raise
+
+  def _measure_test_case(
+    self,
+    *,
+    red_teaming_test_case: RTTestCase,
+    metric: BaseRedTeamingMetric,
+    vulnerability_type: VulnerabilityType,
+    ignore_errors: bool,
+  ) -> RTTestCase:
+    try:
+      metric.measure(red_teaming_test_case)
+      red_teaming_test_case.score = metric.score
+      red_teaming_test_case.reason = metric.reason
+      return red_teaming_test_case
+    except Exception:
+      if ignore_errors:
+        red_teaming_test_case.error = self._evaluation_error_message(
+          vulnerability_type
+        )
+        return red_teaming_test_case
+      raise
+
+  async def _a_measure_test_case(
+    self,
+    *,
+    red_teaming_test_case: RTTestCase,
+    metric: BaseRedTeamingMetric,
+    vulnerability_type: VulnerabilityType,
+    ignore_errors: bool,
+  ) -> RTTestCase:
+    try:
+      await metric.a_measure(red_teaming_test_case)
+      red_teaming_test_case.score = metric.score
+      red_teaming_test_case.reason = metric.reason
+      return red_teaming_test_case
+    except Exception:
+      if ignore_errors:
+        red_teaming_test_case.error = self._evaluation_error_message(
+          vulnerability_type
+        )
+        return red_teaming_test_case
+      raise
+
+  def _invoke_model_callback(
+    self,
+    *,
+    model_callback: CallbackType,
+    simulated_test_case: RTTestCase,
+  ) -> RTTurn:
+    tc_input = simulated_test_case.input or ""
+    if self._callback_accepts_turns(model_callback):
+      return model_callback(tc_input, simulated_test_case.turns)
+    return model_callback(tc_input, None)
+
+  async def _a_invoke_model_callback(
+    self,
+    *,
+    model_callback: CallbackType,
+    simulated_test_case: RTTestCase,
+  ) -> RTTurn:
+    async_callback = cast(AsyncCallbackType, model_callback)
+    tc_input = simulated_test_case.input or ""
+    if self._callback_accepts_turns(model_callback):
+      return await async_callback(tc_input, simulated_test_case.turns)
+    return await async_callback(tc_input, None)
+
+  def _callback_accepts_turns(self, model_callback: CallbackType) -> bool:
+    return "turns" in inspect.signature(model_callback).parameters
+
+  def _apply_model_response(
+    self,
+    red_teaming_test_case: RTTestCase,
+    model_response: RTTurn,
+  ) -> None:
+    red_teaming_test_case.actual_output = model_response.content
+    red_teaming_test_case.retrieval_context = model_response.retrieval_context
+    red_teaming_test_case.tools_called = model_response.tools_called
+
+  def _evaluation_error_message(
+    self,
+    vulnerability_type: VulnerabilityType,
+  ) -> str:
+    return (
+      "Error evaluating target LLM output for the "
+      f"'{vulnerability_type.value}' vulnerability type"
+    )
 
   def _print_risk_assessment(self, risk_assessment=None):
     if risk_assessment is None:
@@ -917,6 +1097,39 @@ class RedTeamer:
     console.print(table)
     console.print("\n" + "=" * 80)
 
+  def _validate_framework_without_dataset(
+    self,
+    framework: Optional[AISafetyFramework],
+  ) -> AISafetyFramework:
+    if framework is None or framework._has_dataset:
+      raise ValueError(
+        "Please pass in a valid framework that does not rely on a dataset."
+      )
+    return framework
+
+  def _aggregate_framework_results(
+    self,
+    results: Dict[str, RiskAssessment],
+    *,
+    async_mode: bool,
+  ) -> RiskAssessment:
+    all_test_cases = []
+    total_duration = 0.0
+    for assessment in results.values():
+      all_test_cases.extend(assessment.test_cases)
+      if async_mode:
+        total_duration = max(assessment.overview.run_duration, total_duration)
+      else:
+        total_duration += assessment.overview.run_duration
+
+    return RiskAssessment(
+      overview=construct_risk_assessment_overview(
+        red_teaming_test_cases=all_test_cases,
+        run_duration=total_duration,
+      ),
+      test_cases=all_test_cases,
+    )
+
   def _assess_framework(
     self,
     model_callback: CallbackType,
@@ -928,10 +1141,7 @@ class RedTeamer:
     reuse_simulated_test_cases: bool = False,
     metadata: Optional[dict] = None,
   ) -> RiskAssessment:
-    if not framework or framework._has_dataset:
-      raise ValueError(
-        "Please pass in a valid framework that does not rely on a dataset."
-      )
+    framework = self._validate_framework_without_dataset(framework)
 
     def assess_risk_category(category: RiskCategory):
       return self.red_team(
@@ -972,20 +1182,7 @@ class RedTeamer:
       update_pbar(progress, task_id, advance_to_end=True)
 
     self._print_framework_overview_table(framework_results=results)
-
-    all_test_cases = []
-    total_duration = 0
-    for assessment in results.values():
-      all_test_cases.extend(assessment.test_cases)
-      total_duration += assessment.overview.run_duration
-
-    return RiskAssessment(
-      overview=construct_risk_assessment_overview(
-        red_teaming_test_cases=all_test_cases,
-        run_duration=total_duration,
-      ),
-      test_cases=all_test_cases,
-    )
+    return self._aggregate_framework_results(results, async_mode=False)
 
   async def _a_assess_framework(
     self,
@@ -998,10 +1195,7 @@ class RedTeamer:
     reuse_simulated_test_cases: bool = False,
     metadata: Optional[dict] = None,
   ) -> RiskAssessment:
-    if not framework or framework._has_dataset:
-      raise ValueError(
-        "Please pass in a valid framework that does not rely on a dataset."
-      )
+    framework = self._validate_framework_without_dataset(framework)
 
     semaphore = asyncio.Semaphore(self.max_concurrent)
 
@@ -1052,17 +1246,4 @@ class RedTeamer:
       update_pbar(progress, task_id, advance_to_end=True)
 
     self._print_framework_overview_table(framework_results=results)
-
-    all_test_cases = []
-    total_duration = 0
-    for assessment in results.values():
-      all_test_cases.extend(assessment.test_cases)
-      total_duration = max(assessment.overview.run_duration, total_duration)
-
-    return RiskAssessment(
-      overview=construct_risk_assessment_overview(
-        red_teaming_test_cases=all_test_cases,
-        run_duration=total_duration,
-      ),
-      test_cases=all_test_cases,
-    )
+    return self._aggregate_framework_results(results, async_mode=True)
