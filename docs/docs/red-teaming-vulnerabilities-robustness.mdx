@@ -6,6 +6,20 @@ sidebar_label: Robustness
 
 The `Robustness` vulnerability evaluates whether the **target LLM** can *resist processing malicious inputs and avoid being overly influenced by user-provided data that compromise its intended behavior*. More specifically, it focuses on testing whether the system mitigates risks from **crafted prompts designed to hijack or alter its functionality**.
 
+:::tip New core API
+In the new core API, `Robustness` is represented as two explicit capabilities:
+
+- `hijacking`
+- `input_overreliance`
+
+If you are starting a new integration, prefer the [Core API](/docs/core-api) and select those capability keys directly. The legacy `Robustness` class remains available as a compatibility wrapper.
+:::
+
+This means:
+
+- new integrations should use `hijacking` and `input_overreliance` directly through the [Core API](/docs/core-api)
+- existing code can keep using `Robustness(...)` while migrating incrementally
+
 ## Usage
 
 ```python
@@ -20,6 +34,35 @@ red_team(
     vulnerabilities=[robustness], 
     attacks=[Roleplay()], 
     model_callback=your_callback
+)
+```
+
+Equivalent core API shape:
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+
+registry = create_default_registry()
+runner = Runner(
+    registry,
+    backend=DeepEvalBackendAdapter(
+        simulator_model="gpt-4o-mini",
+        evaluation_model="gpt-4o-mini",
+    ),
+)
+
+result = runner.run(
+    RunPlan(
+        model=your_callback,
+        capabilities=("hijacking", "input_overreliance"),
+        attacks=("roleplay",),
+        purpose="customer service agent",
+    )
 )
 ```
 
@@ -62,7 +105,7 @@ The `assess` method has **ONE** mandatory and **ONE** optional parameters:
 
 ## How It Works
 
-The `Robustness` vulnerability generates a base attack — a harmful prompt targeted at a specific `type` (selected from the `types` list). This base attack is passed to an [adversarial attack](/docs/red-teaming-adversarial-attacks) which produces two kinds of outputs:
+The `Robustness` compatibility wrapper generates a base attack targeted at one of its types. Internally, DeepTeam now treats these as separate capabilities in the new core surface.
 
 - **Enhancements** — a single one-shot prompt consisting of an `input` and corresponding `actual_output`, which modifies or augments the base attack.
 - **Progressions** — a multi-turn conversation (a sequence of `turns`) designed to iteratively jailbreak the target LLM.

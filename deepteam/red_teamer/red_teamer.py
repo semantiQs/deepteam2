@@ -265,7 +265,7 @@ class RedTeamer:
     ):
       return None
 
-    from deepteam.v2.compat import can_delegate_v1_to_v2, run_v1_compatible_red_team
+    from deepteam.compat import can_delegate_v1_to_v2, run_v1_compatible_red_team
 
     if not can_delegate_v1_to_v2(vulnerabilities=vulnerabilities, attacks=attacks):
       return None
@@ -305,7 +305,7 @@ class RedTeamer:
     if any(isinstance(vulnerability, CustomVulnerability) for vulnerability in vulnerabilities):
       return True
 
-    from deepteam.v2.compat import can_delegate_v1_to_v2
+    from deepteam.compat import can_delegate_v1_to_v2
 
     return not can_delegate_v1_to_v2(vulnerabilities=vulnerabilities, attacks=attacks)
 

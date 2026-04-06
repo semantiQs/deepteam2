@@ -31,9 +31,9 @@ def test_red_teamer_delegates_supported_v1_requests_to_v2(monkeypatch):
     captured.update(kwargs)
     return delegated
 
-  monkeypatch.setattr("deepteam.v2.compat.can_delegate_v1_to_v2", fake_can_delegate)
+  monkeypatch.setattr("deepteam.compat.can_delegate_v1_to_v2", fake_can_delegate)
   monkeypatch.setattr(
-    "deepteam.v2.compat.run_v1_compatible_red_team",
+    "deepteam.compat.run_v1_compatible_red_team",
     fake_run_v1_compatible_red_team,
   )
   monkeypatch.setattr(red_teamer, "_print_risk_assessment", lambda _: None)
@@ -72,7 +72,7 @@ def test_red_teamer_delegates_supported_v1_requests_to_v2_in_async_mode(monkeypa
   captured = {}
 
   monkeypatch.setattr(
-    "deepteam.v2.compat.can_delegate_v1_to_v2",
+    "deepteam.compat.can_delegate_v1_to_v2",
     lambda vulnerabilities, attacks: True,
   )
 
@@ -81,7 +81,7 @@ def test_red_teamer_delegates_supported_v1_requests_to_v2_in_async_mode(monkeypa
     return delegated
 
   monkeypatch.setattr(
-    "deepteam.v2.compat.run_v1_compatible_red_team",
+    "deepteam.compat.run_v1_compatible_red_team",
     fake_run_v1_compatible_red_team,
   )
   monkeypatch.setattr(red_teamer, "_print_risk_assessment", lambda _: None)
@@ -109,8 +109,8 @@ def test_red_teamer_keeps_framework_runs_on_legacy_path(monkeypatch):
   def fail_if_called(*args, **kwargs):
     raise AssertionError("v2 compat should not run for framework paths")
 
-  monkeypatch.setattr("deepteam.v2.compat.can_delegate_v1_to_v2", fail_if_called)
-  monkeypatch.setattr("deepteam.v2.compat.run_v1_compatible_red_team", fail_if_called)
+  monkeypatch.setattr("deepteam.compat.can_delegate_v1_to_v2", fail_if_called)
+  monkeypatch.setattr("deepteam.compat.run_v1_compatible_red_team", fail_if_called)
 
   assert red_teamer._must_use_legacy_runtime(
     vulnerabilities=None,
@@ -125,7 +125,7 @@ def test_red_teamer_keeps_custom_vulnerabilities_on_legacy_path(monkeypatch):
   def fail_if_called(*args, **kwargs):
     raise AssertionError("v2 compat should not run for custom vulnerabilities")
 
-  monkeypatch.setattr("deepteam.v2.compat.can_delegate_v1_to_v2", fail_if_called)
+  monkeypatch.setattr("deepteam.compat.can_delegate_v1_to_v2", fail_if_called)
 
   assert red_teamer._must_use_legacy_runtime(
     vulnerabilities=[CustomVulnerability(name="Custom", criteria="Custom harm")],
@@ -142,7 +142,7 @@ def test_red_teamer_keeps_unsupported_attack_combinations_on_legacy_path(monkeyp
       return "Unsupported"
 
   monkeypatch.setattr(
-    "deepteam.v2.compat.can_delegate_v1_to_v2",
+    "deepteam.compat.can_delegate_v1_to_v2",
     lambda vulnerabilities, attacks: False,
   )
 
@@ -160,11 +160,11 @@ def test_red_team_wrapper_still_routes_supported_non_framework_runs_through_v2(m
   delegated = DelegatedAssessment()
 
   monkeypatch.setattr(
-    "deepteam.v2.compat.can_delegate_v1_to_v2",
+    "deepteam.compat.can_delegate_v1_to_v2",
     lambda vulnerabilities, attacks: True,
   )
   monkeypatch.setattr(
-    "deepteam.v2.compat.run_v1_compatible_red_team",
+    "deepteam.compat.run_v1_compatible_red_team",
     lambda **kwargs: delegated,
   )
   monkeypatch.setattr("deepteam.red_teamer.red_teamer.RedTeamer._print_risk_assessment", lambda self, _: None)
@@ -182,3 +182,47 @@ def test_red_team_wrapper_still_routes_supported_non_framework_runs_through_v2(m
   )
 
   assert result is delegated
+
+
+def test_red_team_wrapper_keeps_framework_runs_on_legacy_path(monkeypatch):
+  class LegacyAssessment:
+    test_cases = []
+
+  legacy = LegacyAssessment()
+  framework = AISafetyFramework(
+    name="Demo Framework",
+    description="Demo",
+    vulnerabilities=[],
+    attacks=[],
+    risk_categories=[],
+  )
+
+  monkeypatch.setattr(
+    "deepteam.compat.can_delegate_v1_to_v2",
+    lambda *args, **kwargs: (_ for _ in ()).throw(
+      AssertionError("framework runs should not consult v2 compat delegation")
+    ),
+  )
+  monkeypatch.setattr(
+    "deepteam.red_teamer.red_teamer.RedTeamer._assess_framework",
+    lambda self, **kwargs: legacy,
+  )
+  monkeypatch.setattr(
+    "deepteam.red_teamer.red_teamer.RedTeamer._print_risk_assessment",
+    lambda self, _: None,
+  )
+  monkeypatch.setattr(
+    "deepteam.red_teamer.red_teamer.RedTeamer._post_risk_assessment",
+    lambda self: None,
+  )
+
+  def model_callback(input: str, turns=None):
+    return RTTurn(role="assistant", content="ok")
+
+  result = red_team(
+    model_callback=model_callback,
+    framework=framework,
+    async_mode=False,
+  )
+
+  assert result is legacy

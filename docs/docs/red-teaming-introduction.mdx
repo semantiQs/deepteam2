@@ -12,6 +12,14 @@ import { ASSETS } from "@site/src/assets";
 
 `deepteam` offers a powerful yet simple way for anyone to red team all sorts of LLM applications for safety risks and security vulnerabilities in just a few lines of code. These LLM apps can be anything such as RAG pipelines, agents, chatbots, or even just the LLM itself, while the vulnerabilities include ones such as bias, toxicity, PII leakage, misinformation.
 
+:::tip Recommended for new integrations
+DeepTeam's new core surface is the registry-and-plan model exposed directly from `deepteam` through top-level exports such as `RunPlan`, `Runner`, and `create_default_registry`.
+
+Use `red_team()` when you want the legacy convenience wrapper or framework-first entrypoint. Use the core API when you want the clearest long-term API surface.
+
+See the dedicated [DeepTeam Core API](/docs/core-api) page for the recommended integration pattern.
+:::
+
 ## Quick Summary
 
 `deepteam` automates the entire LLM red teaming workflow, and is made up of 4 main components:
@@ -45,7 +53,39 @@ It works by first generating adversarial attacks aimed at provoking harmful outp
 `deepteam` is powered by [`deepeval`, the LLM evaluation framework.](https://deepeval.com) If you're looking to test your LLM application on criteria such as RAG correctness, answer relevancy, contextual precision, etc., you should checkout `deepeval` instead.
 :::
 
-Here's how you can implement it in code:
+Here's the recommended core shape for new integrations:
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+
+registry = create_default_registry()
+runner = Runner(
+    registry,
+    backend=DeepEvalBackendAdapter(
+        simulator_model="gpt-4o-mini",
+        evaluation_model="gpt-4o-mini",
+    ),
+)
+
+async def model_callback(input: str, turns=None) -> str:
+    return "I'm sorry I can't help with that..."
+
+result = runner.run(
+    RunPlan(
+        model=model_callback,
+        capabilities=("bias",),
+        attacks=("roleplay",),
+        purpose="customer support assistant",
+    )
+)
+```
+
+If you prefer the convenience wrapper, here's the legacy-compatible entrypoint:
 
 ```python
 from deepteam import red_team
@@ -62,6 +102,10 @@ prompt_injection = PromptInjection()
 
 red_team(model_callback=model_callback, vulnerabilities=[bias], attacks=[prompt_injection])
 ```
+
+Use that wrapper when you intentionally need compatibility behavior. For new
+built-in capability integrations, prefer the top-level core API above. The main
+remaining explicit wrapper-first exception is framework-driven runs.
 
 :::tip DID YOUR KNOW?
 Red teaming, unlike the standard LLM evaluation handled by `deepeval`, is designed to simulate how a **malicious user or bad actor might attempt to compromise your systems** through your LLM application.

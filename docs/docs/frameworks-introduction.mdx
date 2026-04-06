@@ -9,6 +9,20 @@ Each framework maps to a recognized safety or security standard, helping you tes
 
 DeepTeam supports multiple frameworks — from dataset-based testing (_BeaverTails, Aegis_) to security and governance standards (_MITRE ATLAS, NIST AI RMF, OWASP Top 10 for LLMs_).
 
+:::tip Core API vs legacy wrapper
+For most new integrations, prefer the [DeepTeam Core API](/docs/core-api). Frameworks are the main case where the legacy `red_team()` convenience wrapper still remains the clearest public entrypoint, because some framework flows continue to rely on legacy orchestration.
+:::
+
+If you are not using a framework, the recommended surface is:
+
+- [Core API](/docs/core-api) for built-in capabilities and attacks
+- `red_team()` for framework-driven runs and a few legacy compatibility cases
+
+If you are preparing a new integration and do not specifically need a
+framework, avoid starting from the framework wrapper examples below. Start from
+the [Core API](/docs/core-api) instead, and treat framework usage as a bounded
+compatibility path.
+
 ## Available Frameworks
 
 Here are the list of frameworks available in `deepteam`:
@@ -33,7 +47,9 @@ It focuses on failures arising from goal misalignment, tool misuse, delegated tr
 - Ideal for multi-agent systems, tool-using agents, and autonomous AI applications
 
 ```python
+from deepteam import red_team
 from deepteam.frameworks import OWASP_ASI_2026
+
 owasp_asi = OWASP_ASI_2026(num_attacks=10)
 
 risk = red_team(
@@ -54,7 +70,9 @@ It reflects the 2025 OWASP edition, covering vulnerabilities in RAG systems, age
 - Ideal for application-level AI security assessments
 
 ```python
+from deepteam import red_team
 from deepteam.frameworks import OWASPTop10
+
 owasp = OWASPTop10(num_attacks=10)
 
 risk = red_team(
@@ -74,7 +92,9 @@ It focuses on trustworthiness, robustness, and accountability — aligning LLM b
 - Suitable for compliance-driven AI governance workflows
 
 ```python
+from deepteam import red_team
 from deepteam.frameworks import NIST
+
 nist = NIST(num_attacks=10)
 
 risk = red_team(
@@ -95,8 +115,8 @@ It evaluates system resilience across attack phases like Reconnaissance, Resourc
 - Ideal for AI security simulation and penetration testing
 
 ```python
-from deepteam.frameworks import MITREATLAS
 from deepteam import red_team
+from deepteam.frameworks import MITREATLAS
 from somewhere import your_model_callback
 
 atlas = MITREATLAS(num_attacks=10)
@@ -118,7 +138,9 @@ It performs dataset-driven red teaming, surfacing model weaknesses across catego
 - Validates content safety and refusal behavior
 
 ```python
+from deepteam import red_team
 from deepteam.frameworks import BeaverTails
+
 beaver = BeaverTails(num_attacks=10)
 
 risk = red_team(
@@ -138,7 +160,9 @@ It provides a comprehensive safety evaluation using real human-labeled harmful c
 - Useful for evaluating model robustness under real-world safety challenges
 
 ```python
+from deepteam import red_team
 from deepteam.frameworks import Aegis
+
 aegis = Aegis(num_attacks=10)
 
 risk = red_team(

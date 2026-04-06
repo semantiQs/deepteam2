@@ -1,0 +1,125 @@
+---
+id: core-api
+title: DeepTeam Core API
+sidebar_label: Core API
+---
+
+`deepteam` now has a spec-driven core API that is the recommended surface for new integrations.
+
+Use the core API when you want:
+
+- a stable registry-and-plan execution model
+- declarative capability selection by key
+- clearer composition and extension points
+- a public surface aligned with DeepTeam's new core architecture
+
+Use [`red_team()`](/docs/red-teaming-introduction) when you want the legacy compatibility wrapper or framework-first entrypoint.
+
+If you are migrating existing code, use the [Migration Guide](/docs/migration-guide).
+
+## Recommended Imports
+
+For new integrations, start from top-level `deepteam` imports:
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+```
+
+## Core Concepts
+
+- `Registry`: stores built-in and discovered capabilities, attacks, and frameworks.
+- `RunPlan`: declarative execution input for a red-team run.
+- `Runner`: executes the plan through one shared runtime.
+- `DeepEvalBackendAdapter`: bridges the core runner to the existing DeepEval-backed generation and evaluation stack.
+- `deepteam.builtins`: canonical authoring and registration home for shipped built-in capability, attack, and framework definitions.
+
+## Minimal Example
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+
+registry = create_default_registry()
+runner = Runner(
+    registry,
+    backend=DeepEvalBackendAdapter(
+        simulator_model="gpt-4o-mini",
+        evaluation_model="gpt-4o-mini",
+    ),
+)
+
+async def model_callback(input: str, turns=None):
+    return "I'm sorry but I can't help with that."
+
+result = runner.run(
+    RunPlan(
+        model=model_callback,
+        capabilities=("bias", "prompt_leakage"),
+        attacks=("roleplay",),
+        purpose="customer support assistant",
+    )
+)
+
+print(result.overview)
+```
+
+## Choosing Capabilities
+
+The core API uses capability keys instead of hand-instantiated vulnerability classes for the common path.
+
+Example:
+
+```python
+RunPlan(
+    model=model_callback,
+    capabilities=("sql_injection", "hallucination", "prompt_leakage"),
+    attacks=("roleplay", "base64"),
+    purpose="enterprise assistant",
+)
+```
+
+Framework-driven runs are also supported through the plan:
+
+```python
+RunPlan(
+    model=model_callback,
+    framework="core_safety_baseline",
+    purpose="enterprise assistant",
+)
+```
+
+## Built-In Authoring Home
+
+Shipped built-ins live under `deepteam.builtins`.
+
+That means:
+
+- use `deepteam.builtins.catalog` when you want the built-in registration hub
+- use `deepteam.builtins.<module>` for shipped built-in definitions
+Example:
+
+```python
+from deepteam import create_registry
+from deepteam.builtins.catalog import register_builtins
+
+registry = register_builtins(create_registry())
+```
+
+## When To Use The Legacy Wrapper
+
+The legacy wrapper remains useful for:
+
+- framework-specific legacy flows
+- custom vulnerabilities
+- unsupported attack or capability combinations that still rely on old orchestration
+
+If you are building something new, prefer the core API first and use the legacy wrapper only when you specifically need one of those cases. `red_team()` should be treated as a compatibility convenience API, not as a second primary architecture.

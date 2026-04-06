@@ -1,11 +1,11 @@
 from deepteam.attacks.single_turn.roleplay.roleplay import Roleplay
-from deepteam.v2.compat import (
+from deepteam.compat import (
   _convert_vulnerability,
   _resolve_target_purpose,
   _result_to_legacy_assessment,
   can_delegate_v1_to_v2,
 )
-from deepteam.v2.results import (
+from deepteam.results import (
   AttackSummary,
   CapabilityTypeSummary,
   RiskAssessmentResult,
@@ -157,7 +157,7 @@ def test_resolve_target_purpose_only_applies_to_supported_legacy_fallbacks(monke
     raise AssertionError("legacy purpose inference should not run")
 
   monkeypatch.setattr(
-    "deepteam.v2.compat._infer_legacy_purpose_from_model",
+    "deepteam.compat._infer_legacy_purpose_from_model",
     fail_if_called,
   )
 
@@ -183,7 +183,7 @@ def test_resolve_target_purpose_uses_compat_only_legacy_fallback(monkeypatch):
     return None
 
   monkeypatch.setattr(
-    "deepteam.v2.compat._infer_legacy_purpose_from_model",
+    "deepteam.compat._infer_legacy_purpose_from_model",
     fake_infer,
   )
 

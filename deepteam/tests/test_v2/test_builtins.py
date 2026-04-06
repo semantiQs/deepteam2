@@ -1,8 +1,8 @@
-from deepteam.v2 import (
+from deepteam import create_builtin_registry
+from deepteam.specs import (
   AttackTransformContext,
   BuildAttackContext,
   BuildEvaluationContext,
-  create_builtin_registry,
 )
 
 

@@ -1,4 +1,4 @@
-from deepteam.v2 import TestCaseResult, build_overview
+from deepteam.results import TestCaseResult, build_overview
 
 
 def test_build_overview_aggregates_capabilities_and_attacks():
@@ -34,4 +34,3 @@ def test_build_overview_aggregates_capabilities_and_attacks():
   assert overview.attack_summaries[0].attack == "roleplay"
   assert overview.attack_summaries[0].passing == 1
   assert overview.attack_summaries[0].failing == 1
-

@@ -1,0 +1,107 @@
+---
+id: migration-guide
+title: Migration Guide
+sidebar_label: Migration Guide
+---
+
+This guide maps the legacy DeepTeam surface to the new top-level core API.
+
+## What Changed
+
+The recommended integration model is now:
+
+- `deepteam.RunPlan`
+- `deepteam.Runner`
+- `deepteam.create_default_registry()`
+- `deepteam.builtins` for shipped built-in authoring and registration
+- capability keys instead of hand-instantiated built-in vulnerability classes
+
+The legacy `red_team()` wrapper still works, but it is now a compatibility convenience API rather than the primary architecture.
+
+## Old vs New
+
+Legacy wrapper:
+
+```python
+from deepteam import red_team
+from deepteam.vulnerabilities import Bias
+from deepteam.attacks.single_turn import Roleplay
+
+result = red_team(
+    model_callback=model_callback,
+    vulnerabilities=[Bias(types=["gender"])],
+    attacks=[Roleplay()],
+    target_purpose="customer support assistant",
+)
+```
+
+Core API:
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+
+registry = create_default_registry()
+runner = Runner(
+    registry,
+    backend=DeepEvalBackendAdapter(
+        simulator_model="gpt-4o-mini",
+        evaluation_model="gpt-4o-mini",
+    ),
+)
+
+result = runner.run(
+    RunPlan(
+        model=model_callback,
+        capabilities=("bias",),
+        attacks=("roleplay",),
+        purpose="customer support assistant",
+    )
+)
+```
+
+## Mapping
+
+- `red_team(...)` -> `Runner(...).run(RunPlan(...))`
+- built-in vulnerability classes -> capability keys in `RunPlan.capabilities`
+- built-in attack classes -> attack keys in `RunPlan.attacks`
+- `target_purpose` -> `RunPlan.purpose`
+- `attacks_per_vulnerability_type` -> `RunConfig(attacks_per_type=...)`
+
+## Robustness
+
+The legacy `Robustness` wrapper maps to two explicit core capabilities:
+
+- `hijacking`
+- `input_overreliance`
+
+Example:
+
+```python
+RunPlan(
+    model=model_callback,
+    capabilities=("hijacking", "input_overreliance"),
+    attacks=("roleplay",),
+    purpose="customer support assistant",
+)
+```
+
+## When To Stay On `red_team()`
+
+Keep using `red_team()` when you intentionally need:
+
+- framework-driven runs
+- custom vulnerabilities
+- unsupported attack or capability combinations that still rely on legacy orchestration
+
+## Canonical Imports
+
+Prefer:
+
+- top-level `deepteam`
+- `deepteam.builtins`
+- `deepteam.compat` when you intentionally need compatibility helpers

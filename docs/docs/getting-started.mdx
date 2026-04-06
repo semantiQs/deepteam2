@@ -44,6 +44,12 @@ In your newly created virtual environment, run:
 pip install -U deepteam
 ```
 
+## Recommended API Surface
+
+For new integrations, prefer the [DeepTeam Core API](/docs/core-api), which uses `RunPlan`, `Runner`, and the registry-driven capability model.
+
+Use `red_team()` when you want the legacy convenience wrapper or framework-first flow.
+
 ## Detect Your First LLM Vulnerability
 
 Create a `red_teaming_example.py` file in your root directory. A vulnerability in `deepteam` represents an undesirable behavior from your LLM system, such as bias, PII leakage, misinformation, etc.

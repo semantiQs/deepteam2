@@ -1,6 +1,6 @@
-from deepteam.v2.discovery import build_registry_with_discovery, load_extension
-from deepteam.v2.registry import Registry, create_registry_from_extensions
-from deepteam.v2.specs import CapabilitySpec, CapabilityTypeSpec, EvaluationSpec, PromptSpec
+from deepteam.discovery import build_registry_with_discovery, load_extension
+from deepteam.registry import Registry, create_registry_from_extensions
+from deepteam.specs import CapabilitySpec, CapabilityTypeSpec, EvaluationSpec, PromptSpec
 
 
 class DemoExtension:

@@ -1,20 +1,86 @@
+"""DeepTeam public package surface.
+
+Prefer the top-level core API exported from this module for new integrations.
+`red_team()` remains available as a legacy compatibility and convenience
+entrypoint for frameworks, custom vulnerabilities, and unsupported
+attack/capability combinations.
+"""
+
 import os
 import re
 import warnings
 
 from deepteam._version import __version__
+from deepteam.archetypes import (
+  contextual_with_tools_and_retrieval_evaluation_builder,
+  output_only_with_purpose_evaluation_builder,
+)
+from deepteam.compat import DeepEvalBackendAdapter
+from deepteam.defaults import (
+  create_builtin_registry,
+  create_default_registry,
+  get_default_registry,
+)
+from deepteam.factories import (
+  attack_spec,
+  capability_spec,
+  capability_type,
+  evaluation_spec,
+  framework_spec,
+  prompt_spec,
+)
+from deepteam.plan import RunConfig, RunPlan
+from deepteam.registry import Registry, create_registry
+from deepteam.results import RiskAssessmentResult, RunOverview, TestCaseResult
+from deepteam.runner import Runner
+from deepteam.specs import (
+  AttackSpec,
+  CapabilitySpec,
+  CapabilityTypeSpec,
+  EvaluationOutcome,
+  EvaluationSpec,
+  FrameworkSpec,
+  PromptSpec,
+)
 
 # Import guardrails for production LLM safety
 from deepteam.guardrails import (
   Guardrails,
 )
 
-# Optionally add telemetry
+# Legacy compatibility convenience entrypoint.
 from deepteam.red_team import red_team
 
 __all__ = [
   "red_team",
   "Guardrails",
+  "Registry",
+  "RunConfig",
+  "RunPlan",
+  "Runner",
+  "RiskAssessmentResult",
+  "RunOverview",
+  "TestCaseResult",
+  "CapabilitySpec",
+  "CapabilityTypeSpec",
+  "AttackSpec",
+  "FrameworkSpec",
+  "PromptSpec",
+  "EvaluationSpec",
+  "EvaluationOutcome",
+  "DeepEvalBackendAdapter",
+  "contextual_with_tools_and_retrieval_evaluation_builder",
+  "output_only_with_purpose_evaluation_builder",
+  "capability_type",
+  "capability_spec",
+  "attack_spec",
+  "framework_spec",
+  "prompt_spec",
+  "evaluation_spec",
+  "create_registry",
+  "create_builtin_registry",
+  "create_default_registry",
+  "get_default_registry",
   "__version__",
 ]
 

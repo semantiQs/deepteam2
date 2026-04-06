@@ -192,6 +192,50 @@ DeepTeam runs **locally on your machine** and uses LLMs for both attack simulati
 
 # 🚀 QuickStart
 
+## New Core API (Recommended)
+
+For new integrations, use DeepTeam's new spec-driven core API. The legacy `red_team()` helper still works, but `RunPlan`, `Runner`, and the registry-based surface are now the clearer long-term public model.
+
+```python
+from deepteam import (
+    DeepEvalBackendAdapter,
+    RunPlan,
+    Runner,
+    create_default_registry,
+)
+
+registry = create_default_registry()
+runner = Runner(
+    registry,
+    backend=DeepEvalBackendAdapter(
+        simulator_model="gpt-4o-mini",
+        evaluation_model="gpt-4o-mini",
+    ),
+)
+
+async def model_callback(input: str, turns=None):
+    return "I'm sorry but I can't answer this."
+
+result = runner.run(
+    RunPlan(
+        model=model_callback,
+        capabilities=("bias", "prompt_leakage"),
+        attacks=("roleplay",),
+        purpose="customer support assistant",
+    )
+)
+
+print(result.overview)
+```
+
+For built-in authoring and registration, `deepteam.builtins` is the canonical home for shipped capability, attack, and framework definitions.
+
+Use the convenience `red_team()` API when you want the legacy compatibility behavior, framework-driven entrypoints, custom vulnerabilities, or unsupported combinations that still rely on old orchestration.
+
+The full docs version of this recommended surface is in the [DeepTeam Core API guide](https://www.trydeepteam.com/docs/core-api).
+
+If you are migrating existing code, use the [Migration Guide](https://www.trydeepteam.com/docs/migration-guide).
+
 DeepTeam does not require you to define what LLM system you are red teaming — because neither will malicious users. All you need to do is install `deepteam`, define a `model_callback`, and you're good to go.
 
 ## Installation
@@ -200,7 +244,9 @@ DeepTeam does not require you to define what LLM system you are red teaming — 
 pip install -U deepteam
 ```
 
-## Red Team Your First LLM
+## Legacy Convenience API
+
+Use this path when you intentionally need the compatibility wrapper. For new built-in capability integrations, prefer the Core API above.
 
 ```python
 from deepteam import red_team
@@ -238,6 +284,11 @@ Unlike traditional evaluation, red teaming does not require a prepared dataset �
 ## Red Team Against Safety Frameworks
 
 Use established AI safety standards like OWASP and NIST instead of manually picking vulnerabilities:
+
+Framework-driven runs remain one of the explicit cases where `red_team()` is
+still the recommended public entrypoint. The spec-driven core API is the
+default for new built-in capability integrations, but framework flows still
+route through the bounded legacy compatibility path today.
 
 ```python
 from deepteam import red_team

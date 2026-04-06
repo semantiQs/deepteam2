@@ -1,9 +1,7 @@
 import asyncio
 
-from deepteam.v2 import (
+from deepteam import (
   AttackSpec,
-  BuildAttackContext,
-  BuildEvaluationContext,
   CapabilitySpec,
   CapabilityTypeSpec,
   EvaluationOutcome,
@@ -13,6 +11,7 @@ from deepteam.v2 import (
   RunPlan,
   Runner,
 )
+from deepteam.specs import BuildAttackContext, BuildEvaluationContext
 
 
 class FailingBackend:

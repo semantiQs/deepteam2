@@ -1,12 +1,11 @@
-from deepteam.v2 import (
-  BuildAttackContext,
-  BuildEvaluationContext,
+from deepteam import (
   CapabilitySpec,
   CapabilityTypeSpec,
   EvaluationSpec,
   FrameworkSpec,
   PromptSpec,
 )
+from deepteam.specs import BuildAttackContext, BuildEvaluationContext
 
 
 def test_prompt_spec_renders_template():

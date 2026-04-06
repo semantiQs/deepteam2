@@ -10,6 +10,15 @@ sidebar_label: Custom Vulnerability
 Creating a custom vulnerability helps you identify potential security risks that are not covered by any of `deepteam`'s 50+ vulnerabilities.
 :::
 
+:::tip Legacy exception
+Custom vulnerabilities are one of the explicit cases that still rely on DeepTeam's legacy red-teaming path. The [Core API](/docs/core-api) is the recommended public model for built-in capabilities, but `CustomVulnerability` remains a class-based extension path for now.
+:::
+
+If you are choosing between the two surfaces:
+
+- use the [Core API](/docs/core-api) for built-in capabilities and registry-driven integrations
+- use `CustomVulnerability` only when you need user-defined criteria that are not represented by the built-in capability set
+
 ## Usage
 
 ```python
@@ -24,6 +33,8 @@ api_security = CustomVulnerability(
 
 red_team(vulnerabilities=[api_security], model_callback=..., attacks=...)
 ```
+
+If you are using only built-in vulnerabilities, prefer the [Core API](/docs/core-api). Use `CustomVulnerability` when you specifically need user-defined criteria that do not map onto the built-in capability set.
 
 There are **THREE** mandatory and **FIVE** optional parameter when creating a `CustomVulnerability`:
 

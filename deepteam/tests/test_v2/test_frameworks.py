@@ -1,4 +1,4 @@
-from deepteam.v2 import RunPlan, Runner, create_builtin_registry
+from deepteam import RunPlan, Runner, create_builtin_registry
 
 
 def test_runner_resolves_builtin_framework():

@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from deepteam.v2 import (
+from deepteam import (
   AttackSpec,
   CapabilitySpec,
   CapabilityTypeSpec,
