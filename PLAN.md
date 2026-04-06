@@ -150,7 +150,7 @@ Current end-state note:
   them as cleanup at the end.
 - Validation gates for further refactor work:
   `source .venv/bin/activate && pyright`
-  `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s deepteam/tests/test_v2/test_builtins.py deepteam/tests/test_v2/test_frameworks.py deepteam/tests/test_v2/test_compat.py deepteam/tests/test_v2/test_red_teamer_integration.py`
+  `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s tests/test_core_api/test_builtins.py tests/test_core_api/test_frameworks.py tests/test_core_api/test_compat.py tests/test_core_api/test_red_teamer_integration.py`
 
 ## Package Flip Plan
 

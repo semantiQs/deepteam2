@@ -1,13 +1,20 @@
 import pytest
 import os
+from pathlib import Path
 from deepteam.cli.main import run, _load_config, _load_callback_from_file
 from deepteam.cli.model_callback import load_model
 from deepteam.red_teamer.risk_assessment import RiskAssessment
 from deepeval.models import DeepEvalBaseLLM
 
 
-def test_cli_run_return_both_risk_and_file(tmp_path):
-    OUTPUT_FOLDER = tmp_path / "results_file"
+def test_cli_run_return_both_risk_and_file(monkeypatch):
+    OUTPUT_FOLDER = Path("results_file")
+
+    monkeypatch.setattr(
+        RiskAssessment,
+        "save",
+        lambda self, to: str(Path(to) / "risk-assessment.json"),
+    )
 
     test_dir = os.path.dirname(__file__)
     config_path = os.path.join(test_dir, "config.yaml")

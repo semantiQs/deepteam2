@@ -19,7 +19,7 @@ Reason:
 ## Validation Snapshot
 
 - `source .venv/bin/activate && pyright`
-- `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s deepteam/tests/test_v2/test_builtins.py deepteam/tests/test_v2/test_frameworks.py deepteam/tests/test_v2/test_compat.py deepteam/tests/test_v2/test_red_teamer_integration.py deepteam/tests/test_v2/test_public_api.py`
+- `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s tests/test_core_api/test_builtins.py tests/test_core_api/test_frameworks.py tests/test_core_api/test_compat.py tests/test_core_api/test_red_teamer_integration.py tests/test_core_api/test_public_api.py`
 
 Current expected result:
 
