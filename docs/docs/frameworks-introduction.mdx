@@ -9,14 +9,14 @@ Each framework maps to a recognized safety or security standard, helping you tes
 
 DeepTeam supports multiple frameworks — from dataset-based testing (_BeaverTails, Aegis_) to security and governance standards (_MITRE ATLAS, NIST AI RMF, OWASP Top 10 for LLMs_).
 
-:::tip Core API vs legacy wrapper
-For most new integrations, prefer the [DeepTeam Core API](/docs/core-api). Frameworks are the main case where the legacy `red_team()` convenience wrapper still remains the clearest public entrypoint, because some framework flows continue to rely on legacy orchestration.
+:::tip Core API vs convenience wrapper
+For most new integrations, prefer the [DeepTeam Core API](/docs/core-api). Frameworks are the main case where the `red_team()` convenience wrapper still remains the clearest public entrypoint, because some framework flows continue to rely on compatibility orchestration.
 :::
 
 If you are not using a framework, the recommended surface is:
 
 - [Core API](/docs/core-api) for built-in capabilities and attacks
-- `red_team()` for framework-driven runs and a few legacy compatibility cases
+- `red_team()` for framework-driven runs and a few compatibility cases
 
 If you are preparing a new integration and do not specifically need a
 framework, avoid starting from the framework wrapper examples below. Start from

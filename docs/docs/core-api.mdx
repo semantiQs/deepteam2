@@ -13,7 +13,7 @@ Use the core API when you want:
 - clearer composition and extension points
 - a public surface aligned with DeepTeam's new core architecture
 
-Use [`red_team()`](/docs/red-teaming-introduction) when you want the legacy compatibility wrapper or framework-first entrypoint.
+Use [`red_team()`](/docs/red-teaming-introduction) when you want the compatibility convenience wrapper or framework-first entrypoint.
 
 If you are migrating existing code, use the [Migration Guide](/docs/migration-guide).
 
@@ -114,12 +114,12 @@ from deepteam.builtins.catalog import register_builtins
 registry = register_builtins(create_registry())
 ```
 
-## When To Use The Legacy Wrapper
+## When To Use The Convenience Wrapper
 
-The legacy wrapper remains useful for:
+The convenience wrapper remains useful for:
 
-- framework-specific legacy flows
+- framework-specific compatibility flows
 - custom vulnerabilities
 - unsupported attack or capability combinations that still rely on old orchestration
 
-If you are building something new, prefer the core API first and use the legacy wrapper only when you specifically need one of those cases. `red_team()` should be treated as a compatibility convenience API, not as a second primary architecture.
+If you are building something new, prefer the core API first and use the convenience wrapper only when you specifically need one of those cases. `red_team()` should be treated as a compatibility convenience API, not as a second primary architecture.

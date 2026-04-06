@@ -4,7 +4,7 @@ title: Migration Guide
 sidebar_label: Migration Guide
 ---
 
-This guide maps the legacy DeepTeam surface to the new top-level core API.
+This guide maps the older DeepTeam surface to the new top-level core API.
 
 ## What Changed
 
@@ -16,7 +16,7 @@ The recommended integration model is now:
 - `deepteam.builtins` for shipped built-in authoring and registration
 - capability keys instead of hand-instantiated built-in vulnerability classes
 
-The legacy `red_team()` wrapper still works, but it is now a compatibility convenience API rather than the primary architecture.
+The `red_team()` wrapper still works, but it is now a compatibility convenience API rather than the primary architecture.
 
 ## Old vs New
 
@@ -74,7 +74,7 @@ result = runner.run(
 
 ## Robustness
 
-The legacy `Robustness` wrapper maps to two explicit core capabilities:
+The `Robustness` wrapper maps to two explicit core capabilities:
 
 - `hijacking`
 - `input_overreliance`
@@ -96,7 +96,7 @@ Keep using `red_team()` when you intentionally need:
 
 - framework-driven runs
 - custom vulnerabilities
-- unsupported attack or capability combinations that still rely on legacy orchestration
+- unsupported attack or capability combinations that still rely on compatibility orchestration
 
 ## Canonical Imports
 

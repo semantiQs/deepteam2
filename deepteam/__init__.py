@@ -1,7 +1,7 @@
 """DeepTeam public package surface.
 
 Prefer the top-level core API exported from this module for new integrations.
-`red_team()` remains available as a legacy compatibility and convenience
+`red_team()` remains available as a compatibility and convenience
 entrypoint for frameworks, custom vulnerabilities, and unsupported
 attack/capability combinations.
 """
@@ -48,7 +48,7 @@ from deepteam.guardrails import (
   Guardrails,
 )
 
-# Legacy compatibility convenience entrypoint.
+# Compatibility convenience entrypoint.
 from deepteam.red_team import red_team
 
 __all__ = [

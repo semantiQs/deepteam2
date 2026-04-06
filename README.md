@@ -194,7 +194,7 @@ DeepTeam runs **locally on your machine** and uses LLMs for both attack simulati
 
 ## New Core API (Recommended)
 
-For new integrations, use DeepTeam's new spec-driven core API. The legacy `red_team()` helper still works, but `RunPlan`, `Runner`, and the registry-based surface are now the clearer long-term public model.
+For new integrations, use DeepTeam's new spec-driven core API. `RunPlan`, `Runner`, and the registry-based surface are now the clearest long-term public model.
 
 ```python
 from deepteam import (
@@ -230,7 +230,7 @@ print(result.overview)
 
 For built-in authoring and registration, `deepteam.builtins` is the canonical home for shipped capability, attack, and framework definitions.
 
-Use the convenience `red_team()` API when you want the legacy compatibility behavior, framework-driven entrypoints, custom vulnerabilities, or unsupported combinations that still rely on old orchestration.
+Use the convenience `red_team()` API when you want the compatibility wrapper behavior, framework-driven entrypoints, custom vulnerabilities, or unsupported combinations that still rely on older orchestration paths.
 
 The full docs version of this recommended surface is in the [DeepTeam Core API guide](https://www.trydeepteam.com/docs/core-api).
 
@@ -240,13 +240,15 @@ DeepTeam does not require you to define what LLM system you are red teaming — 
 
 ## Installation
 
-```
-pip install -U deepteam
+```bash
+uv venv
+source .venv/bin/activate
+uv pip install -U deepteam
 ```
 
-## Legacy Convenience API
+## Convenience API
 
-Use this path when you intentionally need the compatibility wrapper. For new built-in capability integrations, prefer the Core API above.
+Use this path when you intentionally want the higher-level compatibility wrapper. For new built-in capability integrations, prefer the Core API above.
 
 ```python
 from deepteam import red_team
@@ -288,7 +290,7 @@ Use established AI safety standards like OWASP and NIST instead of manually pick
 Framework-driven runs remain one of the explicit cases where `red_team()` is
 still the recommended public entrypoint. The spec-driven core API is the
 default for new built-in capability integrations, but framework flows still
-route through the bounded legacy compatibility path today.
+route through the bounded compatibility path today.
 
 ```python
 from deepteam import red_team

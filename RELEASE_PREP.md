@@ -4,7 +4,7 @@ This repo is ready for a release that promotes the flipped package boundary:
 
 - `deepteam` is the canonical core API
 - `deepteam.builtins` is the canonical home for shipped built-in specs
-- legacy runtime behavior is bounded to explicit exceptions only
+- compatibility runtime behavior is bounded to explicit exceptions only
 
 ## Recommended Version
 
@@ -19,16 +19,18 @@ Reason:
 ## Validation Snapshot
 
 - `source .venv/bin/activate && pyright`
-- `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s tests/test_core_api/test_builtins.py tests/test_core_api/test_frameworks.py tests/test_core_api/test_compat.py tests/test_core_api/test_red_teamer_integration.py tests/test_core_api/test_public_api.py`
+- `source .venv/bin/activate && PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 pytest -s tests`
 
 Current expected result:
 
 - `pyright`: `0 errors, 0 warnings, 0 informations`
-- focused pytest: passing
+- `pytest -s tests`: passing
 
 Current expected warnings:
 
+- `Typer` deprecation warning from an upstream dependency
 - `PytestCollectionWarning` for `deepteam.results.TestCaseResult`
+- `asyncio_default_fixture_loop_scope` deprecation warning from `deepeval`
 - `PytestCacheWarning` in restricted environments that cannot write `.pytest_cache`
 
 ## Release Boundary
@@ -43,7 +45,7 @@ Promote these as canonical:
 - `deepteam.create_builtin_registry()`
 - `deepteam.builtins`
 
-Frame this as compatibility:
+Frame this as a supported convenience and compatibility API:
 
 - `deepteam.red_team()`
 

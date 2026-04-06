@@ -15,7 +15,7 @@ import { ASSETS } from "@site/src/assets";
 :::tip Recommended for new integrations
 DeepTeam's new core surface is the registry-and-plan model exposed directly from `deepteam` through top-level exports such as `RunPlan`, `Runner`, and `create_default_registry`.
 
-Use `red_team()` when you want the legacy convenience wrapper or framework-first entrypoint. Use the core API when you want the clearest long-term API surface.
+Use `red_team()` when you want the convenience wrapper or framework-first entrypoint. Use the core API when you want the clearest long-term API surface.
 
 See the dedicated [DeepTeam Core API](/docs/core-api) page for the recommended integration pattern.
 :::
@@ -85,7 +85,7 @@ result = runner.run(
 )
 ```
 
-If you prefer the convenience wrapper, here's the legacy-compatible entrypoint:
+If you prefer the convenience wrapper, here's the higher-level entrypoint:
 
 ```python
 from deepteam import red_team

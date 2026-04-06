@@ -179,4 +179,4 @@ def test_public_module_docstring_marks_red_team_as_compat_surface():
   module_doc = " ".join((deepteam.__doc__ or "").split())
 
   assert "Prefer the top-level core API" in module_doc
-  assert "legacy compatibility and convenience entrypoint" in module_doc
+  assert "compatibility and convenience entrypoint" in module_doc

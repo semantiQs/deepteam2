@@ -32,8 +32,8 @@ If you're looking for normal LLM evaluation (metrics such as correctness, answer
 Go to the root directory of your project and create a virtual environment (if you don't already have one). In the CLI, run:
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
+uv venv
+source .venv/bin/activate
 ```
 
 ## Installation
@@ -41,14 +41,14 @@ source venv/bin/activate
 In your newly created virtual environment, run:
 
 ```bash
-pip install -U deepteam
+uv pip install -U deepteam
 ```
 
 ## Recommended API Surface
 
 For new integrations, prefer the [DeepTeam Core API](/docs/core-api), which uses `RunPlan`, `Runner`, and the registry-driven capability model.
 
-Use `red_team()` when you want the legacy convenience wrapper or framework-first flow.
+Use `red_team()` when you want the convenience wrapper or framework-first flow.
 
 ## Detect Your First LLM Vulnerability
 
@@ -74,7 +74,7 @@ red_team(
 Run `red_teaming_example.py` to start red teaming:
 
 ```bash
-python red_teaming_example.py
+uv run python red_teaming_example.py
 ```
 
 **Congratulations! You just succesfully completed your first red team ✅** Let's breakdown what happened.
@@ -150,7 +150,7 @@ For better visualization, you can also convert it to a dataframe using the `to_d
 Don't forget to install `pandas` before running the `to_df()` method on the red teaming risk assessment:
 
 ```bash
-pip install pandas
+ uv pip install pandas
 ```
 
 :::
