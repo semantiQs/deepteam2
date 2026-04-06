@@ -24,6 +24,6 @@ jobs:
 
       - name: Run tests
         env:
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: test-openai-api-key
           PYTEST_DISABLE_PLUGIN_AUTOLOAD: "1"
         run: uv run pytest tests/test_frameworks/
