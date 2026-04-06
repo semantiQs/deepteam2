@@ -181,13 +181,7 @@ DeepTeam uses `async def` callbacks by default. For pipelines that are strictly 
 
 ## Running the Assessment
 
-To export results to the platform and access risk dashboards, CVSS scores, and shareable reports, authenticate with Confident AI before executing the assessment:
-
-```bash
-deepteam login
-```
-
-Then execute the assessment:
+Execute the assessment:
 
 ```python
 from deepteam import red_team
@@ -259,52 +253,6 @@ result = await cross_context.assess(model_callback=model_callback)
 ```
 
 The recommended workflow is: execute the full assessment → identify weak points → use `assess()` to isolate and measure specific failure rates → implement corrections → re-run the full assessment to verify the resolution.
-
-## Production Risk Assessments
-
-[**Confident AI**](https://www.confident-ai.com) allows teams to execute red teaming on production applications via its user interface. Applications can be connected to the platform by creating an AI Connection, enabling Confident AI to communicate with the application via HTTP requests.
-
-:::info
-Production applications represent the user-facing systems deployed to active environments. Securing these applications against adversarial attacks and operational vulnerabilities is critical. **Confident AI** streamlines the setup process for these environments to enable on-demand red teaming.
-:::
-
-### Connect Your Application
-
-Confident AI features a built-in AI Connection functionality that mirrors the `model_callback` function in `deepteam`. To configure this:
-
-1.  Navigate to the "**AI Connections**" tab in the project settings.
-2.  Create a new AI Connection.
-3.  Configure the endpoint, payload, and output key path specific to the application architecture.
-
-<BlogImageDisplayer
-src={ASSETS.confidentSettingsProjectAiConnection}
-alt="AI Connection configuration in Confident AI"
-caption="A one-time AI Connection setup to enable communication with your application."
-/>
-
-### Select a Security Framework
-
-The Confident AI platform supports multiple pre-defined safety frameworks, including **OWASP**, **MITRE ATLAS**, and the **NIST AI RMF**. Additionally, teams can curate custom frameworks tailored with specific vulnerabilities and attack techniques to meet targeted operational needs.
-
-<BlogImageDisplayer
-src={ASSETS.confidentRedTeamingChooseFramework}
-alt="Choosing a security framework in Confident AI"
-/>
-
-### View Risk Reports
-
-Upon framework configuration, risk assessments can be executed directly against the application. Confident AI generates adversarial inputs, routes them through the AI Connection, scores the test cases, and produces a comprehensive risk report.
-
-PDF reports can be downloaded for security reviews, compliance documentation, and stakeholder updates. Assessments can also be scheduled to run at regular intervals to detect regressions proactively.
-
-<BlogImageDisplayer
-src={ASSETS.confidentRedTeamingRiskAssessment}
-alt="Risk assessment dashboard in Confident AI"
-/>
-
-:::info
-Set up [Confident AI](https://app.confident-ai.com) and initiate the first risk assessment in minutes. **The platform offers a free tier to get started.** *(No credit card required)*
-:::
 
 ## What to Do Next
 

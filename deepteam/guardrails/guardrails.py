@@ -113,7 +113,7 @@ class Guardrails:
     verdicts: List[GuardVerdict] = []
 
     with capture_guardrail_run(
-      type="input",
+      guard_type="input",
       guards=[guard.__name__ for guard in self.input_guards],
     ):
       for guard in self.input_guards:
@@ -163,7 +163,7 @@ class Guardrails:
     verdicts: List[GuardVerdict] = []
 
     with capture_guardrail_run(
-      type="output",
+      guard_type="output",
       guards=[guard.__name__ for guard in self.output_guards],
     ):
       for guard in self.output_guards:

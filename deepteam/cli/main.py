@@ -227,7 +227,7 @@ def main(
 @app.command("login")
 def login():
   typer.echo(
-    "This feature is currently in beta. For more details, please contact support@confident-ai.com"
+    "Cloud login is no longer part of DeepTeam. Use local configuration and the core or convenience APIs directly."
   )
   raise typer.Exit()
 

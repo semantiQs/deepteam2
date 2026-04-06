@@ -186,13 +186,7 @@ DeepTeam uses `async def` callbacks by default. For strictly synchronous pipelin
 
 ## Running the Assessment
 
-Before executing the assessment, authenticate with Confident AI to export results to the platform. This provides access to risk dashboards, CVSS scores, per-test-case reasoning, and shareable reports:
-
-```bash
-deepteam login
-```
-
-Then run the full assessment:
+Run the full assessment:
 
 ```python
 from deepteam import red_team
@@ -271,48 +265,6 @@ result = await prompt_leakage.assess(model_callback=model_callback)
 ```
 
 The recommended workflow: run the full assessment → identify the vulnerabilities with the lowest pass rates → use `assess()` to stress-test those areas and measure failure consistency → implement fixes → re-run the full assessment to verify the resolution.
-
-## Production Risk Assessments
-
-[**Confident AI**](https://www.confident-ai.com) allows teams to run red teaming against production chatbots through its platform, without requiring local code execution. Applications are connected through an AI Connection, which allows Confident AI to communicate with the chatbot via HTTP requests—eliminating the need to manage test environments separately from production.
-
-:::info
-Confident AI mirrors the `model_callback` contract in code: it sends adversarial inputs to the configured endpoint, receives responses, and evaluates them against the selected vulnerability criteria. The setup is a one-time configuration.
-:::
-
-### Connect Your Application
-
-1. Navigate to the "**AI Connections**" tab in the project settings.
-2. Create a new AI Connection.
-3. Configure the endpoint URL, request payload shape, and the output key path that maps to the assistant's reply.
-
-<BlogImageDisplayer
-  src={ASSETS.confidentSettingsProjectAiConnection}
-  alt="AI Connection configuration in Confident AI"
-  caption="A one-time AI Connection setup to enable communication with your chatbot."
-/>
-
-### Select a Security Framework
-
-The platform supports OWASP, MITRE ATLAS, NIST AI RMF, and custom frameworks. For a customer support chatbot, the OWASP Top 10 for LLMs provides a well-scoped starting point that covers the primary risk categories relevant to conversational systems.
-
-<BlogImageDisplayer
-  src={ASSETS.confidentRedTeamingChooseFramework}
-  alt="Choosing a security framework in Confident AI"
-/>
-
-### Schedule Assessments and Access Reports
-
-Assessments can be scheduled for daily or weekly execution to detect regressions proactively as the chatbot's system prompt, model version, or retrieval configuration changes. Each completed run produces a detailed risk report with CVSS-style severity scores and per-test-case analysis. PDF reports can be downloaded for security reviews, compliance documentation, and stakeholder handoffs.
-
-<BlogImageDisplayer
-  src={ASSETS.confidentRedTeamingRiskAssessment}
-  alt="Risk assessment dashboard in Confident AI"
-/>
-
-:::info
-Set up [Confident AI](https://app.confident-ai.com) and run the first risk assessment in minutes. **The platform offers a free tier to get started.** *(No credit card required)*
-:::
 
 ## What to Do Next
 

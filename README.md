@@ -8,8 +8,7 @@
     <p>
         <a href="https://www.trydeepteam.com?utm_source=GitHub">Documentation</a> |
         <a href="#-vulnerabilities-attacks-and-features">Vulnerabilities, Attacks, and Features</a> |
-        <a href="#-quickstart">Getting Started</a> |
-        <a href="#deepteam-with-confident-ai">Confident AI</a>
+        <a href="#-quickstart">Getting Started</a>
     <p>
 </h4>
 
@@ -36,18 +35,11 @@
     <a href="https://www.readme-i18n.com/confident-ai/deepteam?lang=zh">中文</a>
 </p>
 
-**DeepTeam** is a simple-to-use, open-source LLM red teaming framework for penetration testing and safeguarding large-language model systems. It is built on [DeepEval](https://github.com/confident-ai/deepeval), the open-source LLM evaluation framework.
+**DeepTeam** is a simple-to-use, open-source LLM red teaming framework for penetration testing and safeguarding large-language model systems. It uses [DeepEval](https://github.com/confident-ai/deepeval) as an internal evaluation engine.
 
 DeepTeam incorporates the latest adversarial AI research to simulate attacks using SOTA techniques such as jailbreaking, prompt injection, and multi-turn exploitation, to uncover vulnerabilities like bias, PII leakage, and SQL injection that you might not otherwise catch. Whether your LLM system is an AI agent, RAG pipeline, chatbot, or just the LLM itself, DeepTeam helps you find security gaps — and then offers **guardrails** to prevent issues in production.
 
 DeepTeam runs **locally on your machine** and uses LLMs for both attack simulation and evaluation during red teaming.
-
-> [!IMPORTANT]
-> Need a place for your red teaming results to live? Sign up to the [Confident AI](https://app.confident-ai.com?utm_source=GitHub) platform to manage risk assessments, monitor vulnerabilities in production, and share reports with your team.
-
-<p align="center">
-    <img src="https://github.com/confident-ai/deepteam/blob/main/assets/confident-demo.gif" alt="Confident AI + DeepTeam" width="100%">
-</p>
 
 > Want to talk LLM security, need help picking attacks, or just to say hi? [Come join our discord.](https://discord.com/invite/3SEyvpgu2f)
 
@@ -336,30 +328,9 @@ print(output_result.breached)  # True
 
 &nbsp;
 
-# DeepTeam with Confident AI
-
-[Confident AI](https://app.confident-ai.com?utm_source=GitHub) is the all-in-one platform that integrates natively with DeepTeam and [DeepEval](https://github.com/confident-ai/deepeval).
-
-- **Manage risk assessments** — view, compare, and track red teaming results across iterations
-- **Monitor in production** — detect and alert on vulnerabilities hitting your live LLM system
-- **Share reports** — generate and distribute security reports across your team
-- **Run from your IDE** — use Confident AI's MCP server to run red teams, pull results, and inspect vulnerabilities without leaving Cursor or Claude Code
-
-<p align="center">
-    <img src="https://github.com/confident-ai/deepteam/blob/main/assets/confident-demo.gif" alt="Confident AI" width="90%">
-</p>
-
-&nbsp;
-
 # Contributing
 
 Please read [CONTRIBUTING.md](https://github.com/confident-ai/deepteam/blob/main/CONTRIBUTING.md) for details on our code of conduct, and the process for submitting pull requests to us.
-
-&nbsp;
-
-# Authors
-
-Built by the founders of Confident AI. Contact jeffreyip@confident-ai.com for all enquiries.
 
 &nbsp;
 

@@ -1,12 +1,10 @@
 import asyncio
 import inspect
 import time
-import webbrowser
 from collections import defaultdict
 from enum import Enum
 from typing import Dict, List, Optional, TypedDict, Union, cast
 
-from deepeval.confident.api import HttpMethods, is_confident
 from deepeval.dataset.golden import Golden
 from deepeval.metrics.utils import initialize_model
 from deepeval.models import DeepEvalBaseLLM
@@ -19,11 +17,9 @@ from rich.table import Table
 from deepteam.attacks import BaseAttack
 from deepteam.attacks.attack_simulator import AttackSimulator
 from deepteam.attacks.multi_turn.types import AsyncCallbackType, CallbackType
-from deepteam.confident.api import Api, Endpoints
 from deepteam.frameworks.frameworks import AISafetyFramework
 from deepteam.frameworks.risk_category import RiskCategory
 from deepteam.metrics import BaseRedTeamingMetric
-from deepteam.red_teamer.api import map_risk_assessment_to_api
 from deepteam.red_teamer.risk_assessment import (
   RiskAssessment,
   construct_risk_assessment_overview,
@@ -951,48 +947,24 @@ class RedTeamer:
 
   def _post_risk_assessment(self):
     assert self.risk_assessment is not None
-    if not is_confident():
-      passing = 0
-      failing = 0
-      for tc in self.risk_assessment.test_cases:
-        if tc and tc.score is not None:
-          if tc.score > 0:
-            passing += 1
-          else:
-            failing += 1
-      total = passing + failing
-      pass_rate = round((passing / total) * 100, 2) if total > 0 else 0.0
-
-      console.print(
-        f"\n\n[rgb(5,245,141)]✓[/rgb(5,245,141)] Risk Assessment completed 🎉! (time taken: {round(self.risk_assessment.overview.run_duration, 2)}s)\n"
-        f"» Test Results ({len(self.risk_assessment.test_cases)} total tests):\n",
-        f"  » Pass Rate: {pass_rate}% | Passed: [bold green]{passing}[/bold green] | Failed: [bold red]{failing}[/bold red]\n\n",
-        "=" * 80,
-        "\n\n» Want to share risk assessments with your team, or a place for your test cases to live? ❤️ 🏡\n"
-        "  » Run [bold]'deepteam login'[/bold] to analyze and save testing results on [rgb(106,0,255)]Confident AI[/rgb(106,0,255)].\n\n",
-      )
-      return
-
-    api = Api()
-    api_risk_assessment = map_risk_assessment_to_api(self.risk_assessment)
-    try:
-      body = api_risk_assessment.model_dump(by_alias=True, exclude_none=True)
-    except AttributeError:
-      # Pydantic version below 2.0
-      body = api_risk_assessment.dict(by_alias=True, exclude_none=True)
-
-    data, link = api.send_request(
-      method=HttpMethods.POST,
-      endpoint=Endpoints.RISK_ASSESSMENT_ENDPOINT,
-      body=body,
-    )
+    passing = 0
+    failing = 0
+    for tc in self.risk_assessment.test_cases:
+      if tc and tc.score is not None:
+        if tc.score > 0:
+          passing += 1
+        else:
+          failing += 1
+    total = passing + failing
+    pass_rate = round((passing / total) * 100, 2) if total > 0 else 0.0
 
     console.print(
-      "[rgb(5,245,141)]✓[/rgb(5,245,141)] Done 🎉! View risk assessment on Confident AI:"
-      f"[link={link}]{link}[/link]"
+      f"\n\n[rgb(5,245,141)]✓[/rgb(5,245,141)] Risk Assessment completed 🎉! (time taken: {round(self.risk_assessment.overview.run_duration, 2)}s)\n"
+      f"» Test Results ({len(self.risk_assessment.test_cases)} total tests):\n",
+      f"  » Pass Rate: {pass_rate}% | Passed: [bold green]{passing}[/bold green] | Failed: [bold red]{failing}[/bold red]\n\n",
+      "=" * 80,
+      "\n",
     )
-    if link:
-      webbrowser.open(link)
 
   def _print_framework_overview_table(self, framework_results: dict):
     all_test_cases = []
